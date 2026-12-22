@@ -1,10 +1,10 @@
 package com.livetranslator.app
 
 import androidx.annotation.StringRes
-import java.io.BufferedReader
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -27,30 +27,90 @@ enum class OnlineProblem(@param:StringRes val text: Int) {
     SERVICE(R.string.online_problem_service),
 }
 
-class OnlineException(val problem: OnlineProblem, message: String, cause: Throwable? = null) : IOException(message, cause)
+/** @property reply what the service said about it; only for showing to the user, never for logs */
+class OnlineException(
+    val problem: OnlineProblem,
+    message: String,
+    cause: Throwable? = null,
+    val reply: String = "",
+    val status: Int = 0,
+) : IOException(message, cause)
 
-/** Translates one sentence with a language model, showing the text while it is being written. */
-abstract class OnlineTranslator(private val url: String) {
-    protected abstract val headers: Map<String, String>
+/** Tokens used by one request, and whether the model deliberated before it answered. */
+data class Answered(val input: Long, val output: Long, val thought: Boolean)
 
-    protected abstract fun body(text: String, context: List<Exchange>): JSONObject
-
-    /** Reads the whole answer, calling the function with each new piece of text. */
-    protected abstract fun read(reader: BufferedReader, onText: (String) -> Unit)
+/**
+ * Translates single sentences with a language model, showing the text while it is being written.
+ * @param endpoints where the service may be found, most likely first; the first that works is kept
+ * @param onFound receives the endpoint that worked, when there was a choice
+ * @param onAnswered called on a background thread after each answer
+ */
+class OnlineTranslator(
+    endpoints: List<Endpoint>,
+    private val key: String,
+    private val model: String,
+    private val onFound: (Endpoint) -> Unit = {},
+    private val onAnswered: (Answered) -> Unit = {},
+) {
+    @Volatile
+    private var endpoints = endpoints
 
     /**
      * Cancelling returns at once and stops the service from writing any further.
      * @param onProgress called on a background thread with everything translated so far
      */
-    suspend fun translate(text: String, context: List<Exchange>, onProgress: (String) -> Unit = {}): String =
+    suspend fun translate(text: String, context: List<Exchange>, onProgress: (String) -> Unit = {}): String {
+        val prompt = prompt(text, context)
+        endpoints.singleOrNull()?.let { return translateAt(it, prompt, onProgress) }
+        var failure: OnlineException? = null
+        for (endpoint in endpoints) {
+            try {
+                return translateAt(endpoint, prompt, onProgress).also {
+                    endpoints = listOf(endpoint)
+                    onFound(endpoint)
+                }
+            } catch (e: OnlineException) {
+                if (e.problem in FINAL_PROBLEMS) throw e
+                // An address that exists but refuses the key says more than one that does not exist.
+                if (failure == null || rank(e.problem) > rank(failure.problem)) failure = e
+            }
+        }
+        throw failure ?: OnlineException(OnlineProblem.MODEL, "No address")
+    }
+
+    /** Asks for as little deliberation as the model allows, because captions must appear quickly. */
+    private suspend fun translateAt(endpoint: Endpoint, prompt: String, onProgress: (String) -> Unit): String {
+        val id = "${endpoint.url(model)} $model"
+        val variants = endpoint.format.variants(endpoint, model)
+        var index = accepted[id] ?: 0
+        while (true) {
+            try {
+                return request(endpoint, prompt, variants[index], onProgress).also { accepted[id] = index }
+            } catch (e: OnlineException) {
+                // Services reject options they do not know, each in its own way.
+                val rejected = (e.status == 400 || e.status == 422) && e.problem == OnlineProblem.SERVICE
+                if (!rejected || index == variants.lastIndex) throw e
+                index++
+            }
+        }
+    }
+
+    private suspend fun request(endpoint: Endpoint, prompt: String, options: JSONObject, onProgress: (String) -> Unit): String =
         suspendCancellableCoroutine { result ->
             val executor = Dispatchers.IO.asExecutor()
-            val connection = URL(url).openConnection() as HttpURLConnection
+            val connection = try {
+                URL(endpoint.url(model)).openConnection() as HttpURLConnection
+            } catch (e: IOException) {
+                result.resumeWithException(OnlineException(OnlineProblem.MODEL, "Unusable address", e))
+                return@suspendCancellableCoroutine
+            }
             result.invokeOnCancellation { executor.execute(connection::disconnect) }
             executor.execute {
                 try {
-                    val translation = request(connection, text, context) { if (result.isActive) onProgress(it) }
-                    result.resume(translation) { _, _, _ -> }
+                    val body = endpoint.format.body(model, INSTRUCTIONS, prompt)
+                    options.keys().forEach { body.put(it, options.get(it)) }
+                    val text = exchange(connection, endpoint, body) { if (result.isActive) onProgress(it) }
+                    result.resume(text) { _, _, _ -> }
                 } catch (e: Exception) {
                     connection.disconnect()
                     result.resumeWithException(explain(e))
@@ -59,40 +119,29 @@ abstract class OnlineTranslator(private val url: String) {
         }
 
     // On success the connection is left open, so the next sentence needs no new handshake.
-    private fun request(
-        connection: HttpURLConnection,
-        text: String,
-        context: List<Exchange>,
-        onProgress: (String) -> Unit,
-    ): String {
+    private fun exchange(connection: HttpURLConnection, endpoint: Endpoint, body: JSONObject, onProgress: (String) -> Unit): String {
         connection.requestMethod = "POST"
         connection.connectTimeout = 5_000
-        connection.readTimeout = 15_000
+        connection.readTimeout = 20_000
         connection.doOutput = true
         // A redirect could hand the key to another host.
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("Content-Type", "application/json")
-        headers.forEach(connection::setRequestProperty)
-        connection.outputStream.use { it.write(body(text, context).toString().toByteArray()) }
-        val code = connection.responseCode
-        if (code != HttpURLConnection.HTTP_OK) {
-            val details = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            throw OnlineException(problem(code, details), "HTTP $code")
-        }
+        endpoint.format.headers(endpoint, key).forEach(connection::setRequestProperty)
+        if (body.has("fallbacks")) connection.setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01")
+        connection.outputStream.use { it.write(body.toString().toByteArray()) }
+        checkStatus(connection)
         val answer = StringBuilder()
-        connection.inputStream.bufferedReader().use { reader ->
-            read(reader) { piece ->
-                answer.append(piece)
-                if (answer.isNotBlank()) onProgress(answer.trim().toString())
-            }
+        val totals = Totals { piece ->
+            answer.append(piece)
+            visible(answer).let { if (it.isNotEmpty()) onProgress(it) }
         }
-        return answer.trim().toString().ifEmpty { throw OnlineException(OnlineProblem.SERVICE, "Empty translation") }
-    }
-
-    private fun explain(error: Exception): Exception = when (error) {
-        is OnlineException -> error
-        is JSONException -> OnlineException(OnlineProblem.SERVICE, "Unexpected response", error)
-        else -> OnlineException(OnlineProblem.NETWORK, "Cannot reach the service", error)
+        try {
+            connection.inputStream.bufferedReader().use { endpoint.format.read(it, totals) }
+        } finally {
+            if (totals.input + totals.output > 0) onAnswered(Answered(totals.input, totals.output, totals.thought || THINK_START in answer))
+        }
+        return visible(answer).ifEmpty { throw OnlineException(OnlineProblem.SERVICE, "Empty translation") }
     }
 
     companion object {
@@ -116,157 +165,103 @@ abstract class OnlineTranslator(private val url: String) {
             append("<当前句>\n").append(text).append("\n</当前句>")
         }
 
-        fun problem(code: Int, details: String): OnlineProblem = when {
-            code == 402 || details.contains("credit balance", ignoreCase = true) ||
-                details.contains("insufficient_quota") -> OnlineProblem.CREDIT
-            code == 401 || code == 403 -> OnlineProblem.KEY
-            code == 404 -> OnlineProblem.MODEL
-            code == 429 || code == 503 || code == 529 -> OnlineProblem.BUSY
-            else -> OnlineProblem.SERVICE
+        private const val THINK_START = "<think>"
+
+        /** Trying other addresses cannot solve these. */
+        private val FINAL_PROBLEMS = setOf(OnlineProblem.CREDIT, OnlineProblem.BUSY, OnlineProblem.REFUSED, OnlineProblem.NETWORK)
+
+        /** Which options each service accepted, so that they are not tried again for every sentence. */
+        private val accepted = ConcurrentHashMap<String, Int>()
+
+        private fun rank(problem: OnlineProblem) = when (problem) {
+            OnlineProblem.KEY -> 2
+            OnlineProblem.MODEL -> 1
+            else -> 0
         }
 
-        /** The payload of each server-sent event. */
-        fun events(reader: BufferedReader): Sequence<String> =
-            reader.lineSequence().filter { it.startsWith("data:") }.map { it.substring(5).trim() }
-    }
-}
-
-/** Models offered for Claude. */
-enum class ClaudeModel(
-    val id: String,
-    @param:StringRes val label: Int,
-    /** US dollars per million tokens. */
-    private val inputPrice: Double,
-    private val outputPrice: Double,
-) {
-    OPUS("claude-opus-5-6", R.string.claude_opus, 4.0, 20.0),
-    SONNET("claude-sonnet-5-6", R.string.claude_sonnet, 2.0, 10.0),
-    HAIKU("claude-haiku-5-5", R.string.claude_haiku, 0.1, 0.5),
-    ;
-
-    fun cost(input: Long, output: Long): Double = (input * inputPrice + output * outputPrice) / 1e6
-
-    companion object {
-        fun fromName(name: String?): ClaudeModel = entries.firstOrNull { it.name == name } ?: OPUS
-    }
-}
-
-/** Anthropic's Messages API. */
-class ClaudeTranslator(
-    private val key: String,
-    private val model: ClaudeModel,
-    url: String = "https://api.anthropic.com/v1/messages",
-    /** Receives the input and output tokens of each request on a background thread. */
-    private val onUsage: (Long, Long) -> Unit = { _, _ -> },
-) : OnlineTranslator(url) {
-
-    override val headers: Map<String, String>
-        get() = buildMap {
-            put("x-api-key", key)
-            put("anthropic-version", "2026-10-21")
-            if (model != ClaudeModel.HAIKU) put("anthropic-beta", "server-side-fallback-2026-07-01")
+        /** Some open models write their deliberation into the answer. */
+        private fun visible(answer: CharSequence): String {
+            val text = answer.trim().toString()
+            return if (text.startsWith(THINK_START)) text.substringAfter("</think>", "").trim() else text
         }
 
-    override fun body(text: String, context: List<Exchange>): JSONObject = JSONObject()
-        .put("model", model.id)
-        .put("max_tokens", 4000)
-        .put("stream", true)
-        .put("system", INSTRUCTIONS)
-        // Captions must appear quickly, so the model should hardly deliberate.
-        .put("output_config", JSONObject().put("effort", "low"))
-        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt(text, context))))
-        .apply {
-            if (model == ClaudeModel.HAIKU) {
-                put("thinking", JSONObject().put("type", "disabled"))
+        private fun checkStatus(connection: HttpURLConnection) {
+            val code = connection.responseCode
+            if (code == HttpURLConnection.HTTP_OK) return
+            val details = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            throw OnlineException(problem(code, details), "HTTP $code", reply = message(details), status = code)
+        }
+
+        /** The readable part of an error reply. */
+        private fun message(details: String): String = try {
+            val json = JSONObject(details)
+            val error = json.optJSONObject("error")
+            (error?.optString("message") ?: json.optString("message").ifEmpty { json.optString("error") }).take(200)
+        } catch (_: JSONException) {
+            ""
+        }
+
+        private fun explain(error: Exception): Exception = when (error) {
+            is OnlineException -> error
+            is JSONException -> OnlineException(OnlineProblem.SERVICE, "Unexpected response", error)
+            else -> OnlineException(OnlineProblem.NETWORK, "Cannot reach the service", error)
+        }
+
+        fun problem(code: Int, details: String): OnlineProblem {
+            fun says(vararg words: String) = words.any { details.contains(it, ignoreCase = true) }
+            return when {
+                code == 402 || says("credit balance", "insufficient_quota", "insufficient balance", "insufficient_user_quota", "余额不足", "额度不足") ->
+                    OnlineProblem.CREDIT
+                code == 401 || says("invalid_api_key", "api key not valid", "api_key_invalid") -> OnlineProblem.KEY
+                // Relays report an unknown model in many ways, even as an overloaded service.
+                code == 404 || code == 405 ||
+                    says("model_not_found", "model not found", "model does not exist", "unknown model", "invalid model", "not a valid model", "no available channel", "无可用渠道", "模型不存在") ->
+                    OnlineProblem.MODEL
+                code == 403 -> OnlineProblem.KEY
+                code == 429 || code == 503 || code == 529 -> OnlineProblem.BUSY
+                else -> OnlineProblem.SERVICE
+            }
+        }
+
+        /** Asks the service which models it offers. Blocks; not for the main thread. */
+        fun models(endpoints: List<Endpoint>, key: String): List<String> {
+            var failure: Exception? = null
+            for (endpoint in endpoints.distinctBy { it.base to it.format.headers(it, key).keys }) {
+                try {
+                    val connection = URL(endpoint.modelsUrl).openConnection() as HttpURLConnection
+                    try {
+                        connection.connectTimeout = 5_000
+                        connection.readTimeout = 20_000
+                        connection.instanceFollowRedirects = false
+                        endpoint.format.headers(endpoint, key).forEach(connection::setRequestProperty)
+                        checkStatus(connection)
+                        val names = modelNames(connection.inputStream.bufferedReader().use { it.readText() })
+                        if (names.isNotEmpty()) return names
+                    } finally {
+                        connection.disconnect()
+                    }
+                } catch (e: IOException) {
+                    failure = keepBest(failure, explain(e))
+                } catch (e: JSONException) {
+                    failure = keepBest(failure, explain(e))
+                }
+            }
+            throw failure ?: OnlineException(OnlineProblem.SERVICE, "No models")
+        }
+
+        private fun keepBest(old: Exception?, new: Exception): Exception =
+            if (old is OnlineException && (new !is OnlineException || rank(old.problem) >= rank(new.problem))) old else new
+
+        fun modelNames(reply: String): List<String> {
+            val list = if (reply.trimStart().startsWith("[")) {
+                JSONArray(reply)
             } else {
-                // If this model declines a sentence, another one translates it. Haiku has no such option.
-                put("fallbacks", "default")
+                JSONObject(reply).let { it.optJSONArray("data") ?: it.optJSONArray("models") } ?: return emptyList()
             }
-        }
-
-    override fun read(reader: BufferedReader, onText: (String) -> Unit) {
-        var input = 0L
-        var output = 0L
-        try {
-            read(reader, onText) { usage ->
-                // The numbers are running totals; the last one counts.
-                input = usage.optLong("input_tokens", input)
-                output = usage.optLong("output_tokens", output)
-            }
-        } finally {
-            if (input + output > 0) onUsage(input, output)
-        }
-    }
-
-    private fun read(reader: BufferedReader, onText: (String) -> Unit, onTotals: (JSONObject) -> Unit) {
-        var complete = false
-        for (data in events(reader)) {
-            val event = JSONObject(data)
-            (event.optJSONObject("usage") ?: event.optJSONObject("message")?.optJSONObject("usage"))?.let(onTotals)
-            when (event.getString("type")) {
-                "content_block_delta" -> {
-                    val delta = event.getJSONObject("delta")
-                    if (delta.getString("type") == "text_delta") onText(delta.getString("text"))
-                }
-                "message_delta" -> if (event.getJSONObject("delta").optString("stop_reason") == "refusal") {
-                    throw OnlineException(OnlineProblem.REFUSED, "The model declined")
-                }
-                "message_stop" -> complete = true
-                "error" -> {
-                    val type = event.optJSONObject("error")?.optString("type")
-                    val busy = type == "overloaded_error" || type == "rate_limit_error"
-                    throw OnlineException(if (busy) OnlineProblem.BUSY else OnlineProblem.SERVICE, "Stream failed: $type")
-                }
-            }
-        }
-        if (!complete) throw OnlineException(OnlineProblem.NETWORK, "The answer was cut off")
-    }
-}
-
-/** Any other service offering an OpenAI-compatible chat API. */
-class CompatibleTranslator(baseUrl: String, private val key: String, private val model: String) :
-    OnlineTranslator(endpoint(baseUrl)) {
-
-    override val headers: Map<String, String>
-        get() = if (key.isBlank()) emptyMap() else mapOf("Authorization" to "Bearer $key")
-
-    override fun body(text: String, context: List<Exchange>): JSONObject = JSONObject()
-        .put("model", model)
-        .put("stream", true)
-        .put(
-            "messages",
-            JSONArray()
-                .put(JSONObject().put("role", "system").put("content", INSTRUCTIONS))
-                .put(JSONObject().put("role", "user").put("content", prompt(text, context))),
-        )
-
-    override fun read(reader: BufferedReader, onText: (String) -> Unit) {
-        val rest = StringBuilder()
-        var streamed = false
-        for (line in reader.lineSequence()) {
-            if (!line.startsWith("data:")) {
-                rest.append(line)
-                continue
-            }
-            streamed = true
-            val data = line.substring(5).trim()
-            if (data == "[DONE]") continue
-            val delta = JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
-            if (!delta.isNull("content")) onText(delta.getString("content"))
-        }
-        // Some services ignore the wish for a stream and answer in one piece.
-        if (!streamed) {
-            onText(
-                JSONObject(rest.toString()).getJSONArray("choices").getJSONObject(0)
-                    .getJSONObject("message").getString("content"),
-            )
-        }
-    }
-
-    companion object {
-        fun endpoint(baseUrl: String): String {
-            val base = baseUrl.trim().trimEnd('/')
-            return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+            return (0 until list.length()).mapNotNull { i ->
+                val item = list.optJSONObject(i) ?: return@mapNotNull list.optString(i)
+                item.optString("id").ifEmpty { item.optString("name") }.removePrefix("models/")
+            }.filter(String::isNotBlank).distinct().sorted()
         }
     }
 }

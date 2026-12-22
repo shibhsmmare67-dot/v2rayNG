@@ -83,7 +83,9 @@ class CaptionPanel(
     fun refreshSettings() {
         views.title.text = buildString {
             append(views.root.context.getString(settings.lang.shortLabel))
-            if (settings.cloudConfigured && settings.useClaude) append(" · Claude")
+            if (settings.cloudConfigured && settings.service != AiService.CUSTOM) {
+                append(" · ").append(views.root.context.getString(settings.service.label))
+            }
         }
         rows.notifyItemRangeChanged(0, rows.itemCount)
         showNewest()

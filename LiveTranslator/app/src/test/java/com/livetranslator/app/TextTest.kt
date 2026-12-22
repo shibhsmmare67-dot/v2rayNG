@@ -8,13 +8,6 @@ import org.junit.Test
 
 class TextTest {
     @Test
-    fun endpointAcceptsBaseOrFullAddress() {
-        val full = "https://api.example.com/v1/chat/completions"
-        assertEquals(full, CompatibleTranslator.endpoint("https://api.example.com/v1/"))
-        assertEquals(full, CompatibleTranslator.endpoint(full))
-    }
-
-    @Test
     fun exportContainsBothLanguages() {
         val text = Exporter.toText(listOf(CaptionRecord(0, "안녕", "你好"), CaptionRecord(1000, "네", "是")))
         assertTrue(text.contains("안녕\n你好\n\n["))

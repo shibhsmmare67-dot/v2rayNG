@@ -12,6 +12,13 @@ data class Usage(val input: Long, val output: Long, val dollars: Double)
 class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    init {
+        if (!prefs.contains("ai_service")) {
+            val values = AiService.migrate(prefs.all)
+            prefs.edit { values.forEach { (key, value) -> putString(key, value) } }
+        }
+    }
+
     var lang: SourceLang
         get() = SourceLang.fromName(prefs.getString("lang", null))
         set(value) = prefs.edit { putString("lang", value.name) }
@@ -36,20 +43,23 @@ class Settings(context: Context) {
     }
     var useCloud: Boolean by flag("cloud", false)
 
-    /** Claude, or else a service given by address. Those who set one up before keep it. */
-    var useClaude: Boolean
-        get() = prefs.getBoolean("use_claude", cloudUrl.isBlank())
-        set(value) = prefs.edit { putBoolean("use_claude", value) }
-    var claudeKey: String by text("claude_key")
-    var claudeModel: ClaudeModel
-        get() = ClaudeModel.fromName(prefs.getString("claude_model", null))
-        set(value) = prefs.edit { putString("claude_model", value.name) }
+    var service: AiService
+        get() = AiService.fromName(prefs.getString("ai_service", null))
+        set(value) = prefs.edit { putString("ai_service", value.name) }
+
+    /** Address of the custom service, as the user entered it. */
+    var serviceUrl: String by text("ai_url")
+
+    /** Key and model are kept for each service, so switching back and forth loses nothing. */
+    var serviceKey: String
+        get() = prefs.getString("ai_key_${service.name}", "").orEmpty()
+        set(value) = prefs.edit { putString("ai_key_${service.name}", value) }
+    var serviceModel: String
+        get() = prefs.getString("ai_model_${service.name}", service.defaultModel).orEmpty()
+        set(value) = prefs.edit { putString("ai_model_${service.name}", value) }
 
     /** Whether sentences are also translated online while they are still being spoken. */
     var liveDrafts: Boolean by flag("live_drafts", true)
-    var cloudUrl: String by text("cloud_url")
-    var cloudKey: String by text("cloud_key")
-    var cloudModel: String by text("cloud_model")
 
     /** Caption text size in sp. */
     var textSize: Int by number("text_size", 17)
@@ -68,18 +78,41 @@ class Settings(context: Context) {
     val cloudConfigured: Boolean
         get() = onlineTranslator() != null
 
-    /** The chosen online service, or null when it is switched off or not set up. */
-    fun onlineTranslator(): OnlineTranslator? = when {
-        !useCloud -> null
-        useClaude -> if (claudeKey.isBlank()) null else claude(claudeModel)
-        cloudUrl.startsWith("https://") && cloudModel.isNotBlank() -> CompatibleTranslator(cloudUrl, cloudKey, cloudModel)
-        else -> null
+    /**
+     * The chosen online service, or null when it is switched off or not set up.
+     * @param onAnswered called on a background thread after each answer
+     */
+    fun onlineTranslator(onAnswered: (Answered) -> Unit = {}): OnlineTranslator? {
+        if (!useCloud) return null
+        val service = service
+        val model = serviceModel
+        val endpoints = endpoints()
+        // Only services at home work without a key.
+        if (model.isBlank() || endpoints.isEmpty() || serviceKey.isBlank() && service != AiService.CUSTOM) return null
+        return OnlineTranslator(endpoints, serviceKey, model, { rememberEndpoint(model, it) }) {
+            addUsage(service, model, it)
+            onAnswered(it)
+        }
     }
 
-    private fun claude(model: ClaudeModel) = ClaudeTranslator(claudeKey, model) { input, output -> addUsage(model, input, output) }
+    /** Where to look for the service: one place once it has been found. */
+    fun endpoints(): List<Endpoint> {
+        val all = service.endpoints(serviceUrl, serviceModel)
+        if (all.size < 2) return all
+        val found = prefs.getString(FOUND, null)
+        return all.filter { found == signature(serviceModel, it) }.ifEmpty { all }
+    }
 
-    /** Tokens used by Claude and their list price in US dollars since the last reset. */
-    val claudeUsage: Usage
+    private fun rememberEndpoint(model: String, endpoint: Endpoint) =
+        prefs.edit { putString(FOUND, signature(model, endpoint)) }
+
+    /** Another model of the same relay may need another format. */
+    private fun signature(model: String, endpoint: Endpoint) = "$model ${endpoint.format} ${endpoint.base}"
+
+    fun forgetEndpoint() = prefs.edit { remove(FOUND) }
+
+    /** Tokens used online since the last reset, and their list price as far as it is known. */
+    val usage: Usage
         get() = Usage(
             prefs.getLong("usage_input", 0),
             prefs.getLong("usage_output", 0),
@@ -87,12 +120,12 @@ class Settings(context: Context) {
         )
 
     // Requests finish on several threads, and several instances of this class exist.
-    private fun addUsage(model: ClaudeModel, input: Long, output: Long) = synchronized(Settings::class.java) {
-        val now = claudeUsage
+    private fun addUsage(service: AiService, model: String, answered: Answered) = synchronized(Settings::class.java) {
+        val now = usage
         prefs.edit {
-            putLong("usage_input", now.input + input)
-            putLong("usage_output", now.output + output)
-            putLong("usage_micro_dollars", ((now.dollars + model.cost(input, output)) * 1e6).roundToLong())
+            putLong("usage_input", now.input + answered.input)
+            putLong("usage_output", now.output + answered.output)
+            putLong("usage_micro_dollars", ((now.dollars + AiService.dollars(service, model, answered.input, answered.output)) * 1e6).roundToLong())
         }
     }
 
@@ -114,7 +147,7 @@ class Settings(context: Context) {
     fun observe(onChange: () -> Unit): AutoCloseable {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             // Counted after every sentence; nothing on screen has to react to it.
-            if (key?.startsWith("usage_") != true) onChange()
+            if (key?.startsWith("usage_") != true && key != FOUND) onChange()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return AutoCloseable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -130,6 +163,9 @@ class Settings(context: Context) {
     }
 
     companion object {
+        /** Which of several possible endpoints answered. */
+        private const val FOUND = "ai_found"
+
         // Phones sold with 8 GB report a little over 7.
         private const val MEMORY_FOR_LARGE_MODEL = 6_500_000_000
         const val MIN_WIDTH = 170

@@ -15,6 +15,7 @@
         </intent>
     </queries>
 
+    <!-- Unencrypted traffic is only for models on a computer at home; Endpoint.clean refuses all else. -->
     <!-- No backup: captions and the API key stay on this device. -->
     <application
         android:name=".App"
@@ -22,7 +23,8 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"

@@ -3,14 +3,16 @@ package com.livetranslator.app
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
+import android.widget.ArrayAdapter
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.radiobutton.MaterialRadioButton
+import com.livetranslator.app.databinding.DialogModelsBinding
 import com.livetranslator.app.databinding.FragmentSettingsBinding
 import com.livetranslator.app.databinding.SettingSliderBinding
 import kotlinx.coroutines.Dispatchers
@@ -83,36 +85,58 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     }
 
     private fun bindOnline(views: FragmentSettingsBinding, settings: Settings) {
-        fun showFields() {
-            views.cloudFields.isVisible = settings.useCloud
-            views.claudeFields.isVisible = settings.useClaude
-            views.otherFields.isVisible = !settings.useClaude
+        fun showUrlError() {
+            val url = settings.serviceUrl
+            views.cloudUrlLayout.error =
+                if (url.isEmpty() || Endpoint.clean(url) != null) null else getString(R.string.cloud_url_invalid)
         }
-        showFields()
+        fun showService() {
+            views.cloudFields.isVisible = settings.useCloud
+            views.service.text = getString(R.string.service, getString(settings.service.label))
+            views.serviceHint.setText(settings.service.hint)
+            views.cloudUrlLayout.isVisible = settings.service == AiService.CUSTOM
+            views.cloudUrl.setText(settings.serviceUrl)
+            views.cloudKey.setText(settings.serviceKey)
+            views.cloudModel.setText(settings.serviceModel)
+            views.testResult.text = null
+            showUrlError()
+        }
+        // The system would otherwise fill in what was typed for another service.
+        listOf(views.cloudUrl, views.cloudKey, views.cloudModel).forEach { it.isSaveEnabled = false }
+        showService()
         views.cloud.bind({ settings.useCloud }) {
             settings.useCloud = it
-            showFields()
+            showService()
         }
-        views.provider.check(if (settings.useClaude) R.id.provider_claude else R.id.provider_other)
-        views.provider.addOnButtonCheckedListener { _, id, checked ->
-            if (checked) settings.useClaude = id == R.id.provider_claude
-            showFields()
+        views.service.setOnClickListener {
+            val labels = AiService.entries.map { getString(it.label) }.toTypedArray()
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.service_title)
+                .setSingleChoiceItems(labels, settings.service.ordinal) { dialog, index ->
+                    dialog.dismiss()
+                    settings.service = AiService.entries[index]
+                    showService()
+                }
+                .show()
         }
-        views.claudeKey.setText(settings.claudeKey)
-        views.claudeKey.doAfterTextChanged { settings.claudeKey = it.toString().trim() }
-        for (model in ClaudeModel.entries) {
-            val button = MaterialRadioButton(requireContext())
-            button.setText(model.label)
-            button.id = View.generateViewId()
-            button.isSaveEnabled = false
-            views.claudeModel.addView(button)
-            button.isChecked = model == settings.claudeModel
-            button.setOnCheckedChangeListener { _, checked -> if (checked) settings.claudeModel = model }
+        views.cloudUrl.doAfterTextChanged {
+            settings.serviceUrl = it.toString().trim()
+            showUrlError()
+        }
+        views.cloudKey.doAfterTextChanged { settings.serviceKey = it.toString().trim() }
+        views.cloudModel.doAfterTextChanged { settings.serviceModel = it.toString().trim() }
+        views.chooseModel.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                views.chooseModel.isEnabled = false
+                chooseModel(settings, views)
+                views.chooseModel.isEnabled = true
+            }
         }
         views.liveDrafts.bind({ settings.liveDrafts }) { settings.liveDrafts = it }
         fun showUsage() {
-            val usage = settings.claudeUsage
-            views.usage.text = getString(R.string.usage, usage.input, usage.output, usage.dollars)
+            val usage = settings.usage
+            val text = if (usage.dollars > 0) R.string.usage_priced else R.string.usage
+            views.usage.text = getString(text, usage.input, usage.output, usage.dollars)
         }
         views.usageReset.setOnClickListener {
             settings.resetUsage()
@@ -134,31 +158,61 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 views.test.isEnabled = true
             }
         }
-        views.cloudUrl.setText(settings.cloudUrl)
-        views.cloudKey.setText(settings.cloudKey)
-        views.cloudModel.setText(settings.cloudModel)
-        views.cloudUrl.doAfterTextChanged {
-            val url = it.toString().trim()
-            settings.cloudUrl = url
-            views.cloudUrlLayout.error =
-                if (url.isEmpty() || url.startsWith("https://")) null else getString(R.string.cloud_url_https)
+    }
+
+    private suspend fun chooseModel(settings: Settings, views: FragmentSettingsBinding) {
+        val endpoints = settings.service.endpoints(settings.serviceUrl, settings.serviceModel)
+        if (endpoints.isEmpty()) {
+            views.testResult.setText(R.string.need_address)
+            return
         }
-        views.cloudKey.doAfterTextChanged { settings.cloudKey = it.toString().trim() }
-        views.cloudModel.doAfterTextChanged { settings.cloudModel = it.toString().trim() }
+        views.testResult.setText(R.string.models_loading)
+        val key = settings.serviceKey
+        val names = try {
+            withContext(Dispatchers.IO) { OnlineTranslator.models(endpoints, key) }
+        } catch (e: OnlineException) {
+            Log.w("Cannot list models: ${e.problem}", e)
+            views.testResult.text = getString(R.string.models_none, e.reply.ifEmpty { e.message.orEmpty() })
+            return
+        }
+        views.testResult.text = null
+        val dialog = DialogModelsBinding.inflate(layoutInflater)
+        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, names.toMutableList())
+        dialog.list.adapter = adapter
+        dialog.search.doAfterTextChanged { typed ->
+            adapter.clear()
+            adapter.addAll(names.filter { it.contains(typed.toString().trim(), ignoreCase = true) })
+        }
+        val shown = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.choose_model).setView(dialog.root).show()
+        dialog.list.setOnItemClickListener { _, _, position, _ ->
+            views.cloudModel.setText(adapter.getItem(position))
+            shown.dismiss()
+        }
     }
 
     /** Translates a sentence and says how it went. */
     private suspend fun test(settings: Settings): String {
-        val translator = settings.onlineTranslator() ?: return getString(R.string.online_incomplete)
+        // Whoever tests may have changed something at the service.
+        settings.forgetEndpoint()
+        var thought = false
+        val translator = settings.onlineTranslator { thought = it.thought } ?: return getString(R.string.online_incomplete)
         val sample = resources.getStringArray(R.array.preview_original).last()
-        val started = SystemClock.elapsedRealtime()
         return try {
-            val translation = translator.translate(sample, emptyList())
-            getString(R.string.online_test_result, (SystemClock.elapsedRealtime() - started) / 1000f, sample, translation)
+            // The first request also finds out how to talk to the service, so only the second is timed.
+            translator.translate(sample, emptyList())
+            val started = SystemClock.elapsedRealtime()
+            val translation = (settings.onlineTranslator { thought = it.thought } ?: translator).translate(sample, emptyList())
+            buildString {
+                append(getString(R.string.online_test_result, (SystemClock.elapsedRealtime() - started) / 1000f, sample, translation))
+                settings.endpoints().singleOrNull()?.let {
+                    append('\n').append(getString(R.string.online_format, "${it.format.title} · ${it.base}"))
+                }
+                if (thought) append("\n").append(getString(R.string.online_thinks))
+            }
         } catch (e: OnlineException) {
             Log.w("Online translation test failed: ${e.problem}", e)
             // The part about falling back does not apply to a test.
-            getString(e.problem.text).substringBefore('，') + "（${e.message}）"
+            getString(e.problem.text).substringBefore('，') + "（${e.message}）" + if (e.reply.isEmpty()) "" else "\n${e.reply}"
         }
     }
 
