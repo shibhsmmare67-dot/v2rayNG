@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">直播同传</string>
+    <string name="tagline">看直播时，把外语实时译成简体中文</string>
+
+    <string name="lang_auto">自动（英/韩/日）</string>
+    <string name="lang_ko">韩语</string>
+    <string name="lang_ja">日语</string>
+    <string name="lang_en">英语</string>
+    <string name="lang_th">泰语</string>
+    <string name="lang_auto_short">自动→中</string>
+    <string name="lang_ko_short">韩→中</string>
+    <string name="lang_ja_short">日→中</string>
+    <string name="lang_en_short">英→中</string>
+    <string name="lang_th_short">泰→中</string>
+
+    <string name="section_language">直播语言</string>
+    <string name="section_source">声音来源</string>
+    <string name="section_models">离线模型</string>
+    <string name="section_options">选项</string>
+    <string name="source_internal">内录（手机声音）</string>
+    <string name="source_mic">麦克风</string>
+    <string name="source_internal_short">内录</string>
+    <string name="source_mic_short">麦克风</string>
+    <string name="source_hint">优先用内录。如果直播应用禁止内录，悬浮窗会提示无声，这时请外放声音并改用麦克风。</string>
+    <string name="mode_bilingual">双语</string>
+    <string name="mode_translation">译文</string>
+
+    <string name="models_ready">已就绪，可以离线使用</string>
+    <string name="models_missing">首次使用需要下载语音模型（约 %1$d MB）和翻译模型，建议连接 Wi-Fi</string>
+    <string name="models_missing_translation">语音模型已就绪，还需要下载翻译模型</string>
+    <string name="models_downloading_speech">正在下载语音模型 %1$d%%（共 %2$d MB）</string>
+    <string name="models_downloading_translation">正在从 Google 下载翻译模型…</string>
+    <string name="models_failed_speech">语音模型下载失败。请检查网络后重试，会从中断处继续</string>
+    <string name="models_failed_translation">翻译模型下载失败。它由 Google 提供，请确认能访问 Google 后重试，或改用在线翻译</string>
+    <string name="action_download">下载模型</string>
+
+    <string name="save_history">保存翻译记录</string>
+    <string name="text_size">字幕大小</string>
+    <string name="cloud">在线翻译（更准确，可选）</string>
+    <string name="cloud_hint">填写兼容 OpenAI 接口的翻译服务。识别出的文字会发送给该服务，费用由服务商收取；连接失败时自动改用离线翻译。</string>
+    <string name="cloud_url">接口地址，例如 https://…/v1</string>
+    <string name="cloud_url_https">地址必须以 https:// 开头</string>
+    <string name="cloud_key">API 密钥</string>
+    <string name="cloud_model">模型名称</string>
+
+    <string name="action_start">开始翻译</string>
+    <string name="action_stop">停止翻译</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_resume">继续</string>
+    <string name="action_minimize">最小化</string>
+    <string name="action_expand">展开字幕</string>
+    <string name="action_close">关闭</string>
+    <string name="action_speak">朗读译文</string>
+    <string name="action_history">翻译记录</string>
+    <string name="action_export">导出</string>
+    <string name="action_delete">删除</string>
+    <string name="action_back">返回</string>
+
+    <string name="status_loading">加载中…</string>
+    <string name="status_listening">● 正在听</string>
+    <string name="status_paused">已暂停</string>
+    <string name="status_silent">没有声音，直播应用可能禁止内录，可改用麦克风</string>
+    <string name="status_mic_silent">麦克风没有声音</string>
+    <string name="status_input_lost">收音已中断，点继续按钮恢复</string>
+    <string name="status_failed">语音识别启动失败，请重启应用</string>
+    <string name="status_translate_failed">翻译失败，请检查翻译模型或网络</string>
+
+    <string name="channel_name">实时翻译</string>
+    <string name="notification_title">正在实时翻译</string>
+
+    <string name="need_models">请先下载模型</string>
+    <string name="need_overlay_permission">请允许“直播同传”显示在其他应用上层，然后返回再点一次开始</string>
+    <string name="need_record_permission">没有录音权限，无法听到声音。请在系统设置中允许</string>
+    <string name="capture_denied">未允许录制，无法内录手机声音</string>
+    <string name="start_failed">启动失败，请重试或改用麦克风</string>
+    <string name="change_in_overlay">翻译进行中，请在悬浮窗里切换语言</string>
+    <string name="translate_model_missing">该语言的翻译模型还没下载，请回到应用下载</string>
+    <string name="speak_unavailable">手机没有可用的中文语音，无法朗读</string>
+    <string name="speak_needs_internal">使用麦克风时不会朗读，以免重复收音</string>
+
+    <string name="history_empty">还没有翻译记录</string>
+    <string name="caption_count">%1$d 句</string>
+    <string name="export_file">直播翻译-%1$d.txt</string>
+    <string name="export_done">已导出</string>
+    <string name="export_failed">导出失败</string>
+    <string name="delete_question">删除这次直播的全部翻译记录？</string>
+</resources>

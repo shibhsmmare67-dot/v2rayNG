@@ -1,0 +1,34 @@
+# 直播同传（LiveTranslator）
+
+独立的 Android 应用，与本仓库的 v2rayNG 互不依赖。看直播时采集手机声音，把英语、韩语、日语、泰语实时译成简体中文，并显示在悬浮窗里。
+
+## 使用
+
+需要 Android 10 以上、arm64 手机。
+
+1. 安装 APK，选择直播语言，点“下载模型”（英/韩/日约 240 MB，泰语约 160 MB，另有 Google 翻译模型）。
+2. 点“开始翻译”，按提示允许悬浮窗、录音和屏幕录制。应用只读取声音，不保存画面或录音。
+3. 切到直播应用即可。悬浮窗可拖动、最小化，也可切换语言、内录/麦克风、双语/译文、朗读和暂停。
+4. “翻译记录”按每次直播保存，可导出为 TXT。
+
+直播应用可以禁止内录，此时悬浮窗显示“无声”，请外放声音并改用麦克风。
+
+## 工作方式
+
+- 语音识别在手机上完成：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，英/韩/日用 SenseVoice，泰语用 Zipformer。
+- 翻译默认用 Google ML Kit 离线完成；也可填写兼容 OpenAI 接口的在线服务，此时识别出的文字会发送给该服务。
+- 模型从 Hugging Face 下载，失败时改用 hf-mirror.com，并核对 SHA-256。
+
+## 构建
+
+安装 JDK 17+ 和 Android SDK，然后：
+
+```sh
+./gradlew :app:assembleRelease   # app/build/outputs/apk/release/app-release.apk
+./gradlew :app:testDebugUnitTest
+```
+
+Release 默认用本机的调试密钥签名。换一台机器构建的 APK 签名不同，不能覆盖安装；正式分发请改用自己的密钥。
+
+用真实模型和录音测试识别：把 `SPEECH_TEST_DIR` 指向一个文件夹，其中包含 `silero_vad.onnx`、`lib/`（sherpa-onnx 的 Linux JNI 库）、
+`models/sense_voice/` 和 `models/thai/`（sherpa-onnx 发布的模型包内容，含 `test_wavs/`）。未设置时跳过这些测试。

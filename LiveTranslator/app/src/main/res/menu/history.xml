@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <group android:id="@+id/session_actions">
+        <item
+            android:id="@+id/export"
+            android:title="@string/action_export"
+            app:showAsAction="always" />
+        <item
+            android:id="@+id/delete"
+            android:title="@string/action_delete"
+            app:showAsAction="always" />
+    </group>
+</menu>

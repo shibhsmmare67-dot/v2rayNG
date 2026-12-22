@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#2557D6</color>
+    <color name="overlay_background">#E6111A2E</color>
+    <color name="overlay_stroke">#4DFFFFFF</color>
+    <color name="overlay_button">#4A5160</color>
+    <color name="overlay_text">#F2F2F2</color>
+    <color name="overlay_dim">#B8BECB</color>
+    <color name="overlay_translation">#FFD02E</color>
+    <color name="status_ok">#4FC3F7</color>
+    <color name="status_problem">#FFAB6B</color>
+</resources>
