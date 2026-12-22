@@ -1,113 +1,154 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:theme="@android:style/Theme.Material">
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:id="@+id/panel"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
-        android:background="@drawable/overlay_background"
+        android:layout_height="match_parent"
         android:orientation="vertical"
         android:paddingHorizontal="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="12dp">
+        android:paddingVertical="8dp">
 
         <LinearLayout
+            android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="32dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/language"
-                style="@style/OverlayButton"
-                android:layout_marginStart="0dp" />
-
-            <TextView
-                android:id="@+id/source"
-                style="@style/OverlayButton" />
-
-            <TextView
-                android:id="@+id/bilingual"
-                style="@style/OverlayButton" />
-
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
             <ImageView
-                android:id="@+id/speak"
-                style="@style/OverlayIcon"
-                android:contentDescription="@string/action_speak" />
+                android:id="@+id/dot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glass_dot" />
+
+            <HorizontalScrollView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fadingEdgeLength="16dp"
+                android:requiresFadingEdge="horizontal"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/language"
+                        style="@style/GlassButton"
+                        android:layout_marginStart="0dp" />
+
+                    <TextView
+                        android:id="@+id/source"
+                        style="@style/GlassButton" />
+
+                    <TextView
+                        android:id="@+id/bilingual"
+                        style="@style/GlassButton" />
+
+                    <TextView
+                        android:id="@+id/text_smaller"
+                        style="@style/GlassButton"
+                        android:contentDescription="@string/action_text_smaller"
+                        android:text="@string/text_smaller" />
+
+                    <TextView
+                        android:id="@+id/text_larger"
+                        style="@style/GlassButton"
+                        android:contentDescription="@string/action_text_larger"
+                        android:text="@string/text_larger" />
+
+                    <ImageView
+                        android:id="@+id/speak"
+                        style="@style/GlassIcon"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="@string/action_speak" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <ImageView
                 android:id="@+id/pause"
-                style="@style/OverlayIcon"
+                style="@style/GlassIcon"
                 android:contentDescription="@string/action_pause"
                 android:src="@drawable/ic_pause" />
 
             <ImageView
                 android:id="@+id/minimize"
-                style="@style/OverlayIcon"
+                style="@style/GlassIcon"
                 android:contentDescription="@string/action_minimize"
                 android:src="@drawable/ic_minimize" />
 
             <ImageView
                 android:id="@+id/close"
-                style="@style/OverlayIcon"
+                style="@style/GlassIcon"
                 android:contentDescription="@string/action_close"
                 android:src="@drawable/ic_close" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/status"
+        <ScrollView
+            android:id="@+id/scroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/status_loading"
-            android:textColor="@color/status_ok"
-            android:textSize="12sp" />
+            android:layout_height="0dp"
+            android:layout_marginTop="2dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/captions"
+            android:scrollbars="none">
 
-        <TextView
-            android:id="@+id/previous"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="start"
-            android:maxLines="2"
-            android:textColor="@color/overlay_dim"
-            android:visibility="gone" />
+            <LinearLayout
+                android:id="@+id/captions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/original"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:maxLines="4"
-            android:textColor="@color/overlay_text"
-            android:visibility="gone" />
+                <TextView
+                    android:id="@+id/status"
+                    style="@style/GlassText"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/translation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:maxLines="5"
-            android:textColor="@color/overlay_translation"
-            android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/previous"
+                    style="@style/GlassText"
+                    android:textColor="@color/glass_text_dim"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/original"
+                    style="@style/GlassText"
+                    android:textColor="@color/glass_text_secondary"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/translation"
+                    style="@style/GlassText"
+                    android:textColor="@color/glass_text"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </ScrollView>
     </LinearLayout>
 
     <ImageView
+        android:id="@+id/resize"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="bottom|end"
+        android:contentDescription="@string/action_resize"
+        android:padding="9dp"
+        android:src="@drawable/ic_resize" />
+
+    <ImageView
         android:id="@+id/bubble"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="@drawable/overlay_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:contentDescription="@string/action_expand"
-        android:padding="11dp"
+        android:padding="13dp"
         android:src="@drawable/ic_caption"
         android:visibility="gone" />
 </FrameLayout>

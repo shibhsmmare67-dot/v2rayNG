@@ -6,16 +6,21 @@ data class Recognized(val text: String, val lang: String)
 /** A caption update. Updates with the same [segment] replace each other until [isFinal]. */
 data class Caption(val segment: Long, val text: String, val lang: String, val isFinal: Boolean)
 
+/** Audio to recognise: a sentence so far, or a whole one when [isFinal]. */
+class Utterance(val segment: Long, val samples: FloatArray, val isFinal: Boolean)
+
 /**
- * Cuts a continuous 16 kHz stream into utterances and recognises them.
+ * Cuts a continuous 16 kHz stream into short utterances. Cheap enough to always keep up with
+ * live audio; recognition happens elsewhere. Not thread safe.
  *
- * While someone is speaking the utterance so far is re-recognised regularly, so captions appear
- * before the sentence ends. Not thread safe: call it from a single thread.
+ * @param wantsPartial asked before copying a sentence that is still being spoken.
+ * @param slowDevice asked while someone speaks; shorter sentences keep slow phones closer to live.
  */
-class SpeechPipeline(
+class SpeechSegmenter(
     private val speechProbability: (FloatArray) -> Float,
-    private val recognize: (FloatArray) -> Recognized,
-    private val onCaption: (Caption) -> Unit,
+    private val wantsPartial: () -> Boolean,
+    private val slowDevice: () -> Boolean,
+    private val onUtterance: (Utterance) -> Unit,
 ) {
     private val windows = ArrayList<FloatArray>()
     private val probabilities = ArrayList<Float>()
@@ -25,8 +30,7 @@ class SpeechPipeline(
     private var windowsSincePartial = 0
     private var segment = 0L
 
-    /** @param behind true when audio is arriving faster than it is processed; skips partials. */
-    fun accept(window: FloatArray, behind: Boolean = false) {
+    fun accept(window: FloatArray) {
         require(window.size == WINDOW) { "Expected $WINDOW samples, got ${window.size}" }
         val p = speechProbability(window)
         windows += window
@@ -49,10 +53,12 @@ class SpeechPipeline(
 
         silentRun = if (p < END_THRESHOLD) silentRun + 1 else 0
         windowsSincePartial++
+        // Once there is enough text to translate, even a short breath ends the sentence.
+        val pause = if (windows.size >= LONG_ENOUGH_WINDOWS) SHORT_PAUSE_WINDOWS else PAUSE_WINDOWS
         when {
-            silentRun >= END_WINDOWS -> finish(windows.size)
-            windows.size >= MAX_WINDOWS -> splitLongUtterance()
-            windowsSincePartial >= PARTIAL_WINDOWS && !behind -> {
+            silentRun >= pause -> finish()
+            windows.size >= (if (slowDevice()) SLOW_MAX_WINDOWS else MAX_WINDOWS) -> splitLongUtterance()
+            windowsSincePartial >= PARTIAL_WINDOWS && wantsPartial() -> {
                 windowsSincePartial = 0
                 emit(windows.size, isFinal = false)
             }
@@ -61,8 +67,7 @@ class SpeechPipeline(
 
     /** Finishes the utterance in progress, if any. */
     fun flush() {
-        if (speaking) finish(windows.size)
-        reset()
+        if (speaking) finish() else reset()
     }
 
     /** Discards buffered audio. */
@@ -75,8 +80,8 @@ class SpeechPipeline(
         windowsSincePartial = 0
     }
 
-    private fun finish(count: Int) {
-        emit(count, isFinal = true)
+    private fun finish() {
+        emit(windows.size, isFinal = true)
         reset()
     }
 
@@ -94,9 +99,7 @@ class SpeechPipeline(
     private fun emit(count: Int, isFinal: Boolean) {
         val samples = FloatArray(count * WINDOW)
         for (i in 0 until count) windows[i].copyInto(samples, i * WINDOW)
-        val result = recognize(samples)
-        val text = result.text.trim()
-        if (text.any(Char::isLetterOrDigit)) onCaption(Caption(segment, text, result.lang, isFinal))
+        onUtterance(Utterance(segment, samples, isFinal))
     }
 
     companion object {
@@ -107,10 +110,13 @@ class SpeechPipeline(
         private const val START_THRESHOLD = 0.4f
         private const val END_THRESHOLD = 0.25f
         private const val START_WINDOWS = 3
-        private const val END_WINDOWS = 16 // ~0.5 s of silence ends a sentence
         private const val PRE_ROLL_WINDOWS = 12
-        private const val PARTIAL_WINDOWS = 25 // ~0.8 s
-        private const val MAX_WINDOWS = 280 // ~9 s
-        private const val SPLIT_SEARCH_WINDOWS = 80
+        private const val PARTIAL_WINDOWS = 10 // ~0.3 s
+        private const val PAUSE_WINDOWS = 14 // ~0.45 s
+        private const val SHORT_PAUSE_WINDOWS = 11 // ~0.35 s
+        private const val LONG_ENOUGH_WINDOWS = 80 // ~2.5 s
+        private const val MAX_WINDOWS = 190 // ~6 s
+        private const val SLOW_MAX_WINDOWS = 125 // ~4 s
+        private const val SPLIT_SEARCH_WINDOWS = 45
     }
 }

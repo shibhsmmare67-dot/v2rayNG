@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">直播同传</string>
-    <string name="tagline">看直播时，把外语实时译成简体中文</string>
 
     <string name="lang_auto">自动（英/韩/日）</string>
     <string name="lang_ko">韩语</string>
@@ -17,7 +16,6 @@
     <string name="section_language">直播语言</string>
     <string name="section_source">声音来源</string>
     <string name="section_models">离线模型</string>
-    <string name="section_options">选项</string>
     <string name="source_internal">内录（手机声音）</string>
     <string name="source_mic">麦克风</string>
     <string name="source_internal_short">内录</string>
@@ -44,7 +42,7 @@
     <string name="cloud_key">API 密钥</string>
     <string name="cloud_model">模型名称</string>
 
-    <string name="action_start">开始翻译</string>
+    <string name="action_start">开始</string>
     <string name="action_stop">停止翻译</string>
     <string name="action_pause">暂停</string>
     <string name="action_resume">继续</string>
@@ -58,7 +56,6 @@
     <string name="action_back">返回</string>
 
     <string name="status_loading">加载中…</string>
-    <string name="status_listening">● 正在听</string>
     <string name="status_paused">已暂停</string>
     <string name="status_silent">没有声音，直播应用可能禁止内录，可改用麦克风</string>
     <string name="status_mic_silent">麦克风没有声音</string>
@@ -74,7 +71,6 @@
     <string name="need_record_permission">没有录音权限，无法听到声音。请在系统设置中允许</string>
     <string name="capture_denied">未允许录制，无法内录手机声音</string>
     <string name="start_failed">启动失败，请重试或改用麦克风</string>
-    <string name="change_in_overlay">翻译进行中，请在悬浮窗里切换语言</string>
     <string name="translate_model_missing">该语言的翻译模型还没下载，请回到应用下载</string>
     <string name="speak_unavailable">手机没有可用的中文语音，无法朗读</string>
     <string name="speak_needs_internal">使用麦克风时不会朗读，以免重复收音</string>
@@ -85,4 +81,34 @@
     <string name="export_done">已导出</string>
     <string name="export_failed">导出失败</string>
     <string name="delete_question">删除这次直播的全部翻译记录？</string>
+
+    <string name="tab_dashboard">仪表盘</string>
+    <string name="tab_history">记录</string>
+    <string name="tab_settings">设置</string>
+    <string name="state_stopped">未启动</string>
+    <string name="state_running">正在翻译</string>
+    <string name="section_engine">翻译方式</string>
+    <string name="engine_offline">离线翻译</string>
+    <string name="engine_online">在线翻译</string>
+    <string name="section_overlay">悬浮窗</string>
+    <string name="section_captions">字幕</string>
+    <string name="section_online">在线翻译</string>
+    <string name="overlay_width">宽度</string>
+    <string name="overlay_height">高度</string>
+    <string name="overlay_opacity">背景不透明度</string>
+    <string name="overlay_hint">调整会立即生效。也可以直接拖动悬浮窗右下角改变大小，点一下字幕可隐藏按钮。</string>
+    <string name="overlay_reset">恢复默认</string>
+    <string name="value_dp">%1$d dp</string>
+    <string name="value_sp">%1$d sp</string>
+    <string name="value_percent">%1$d%%</string>
+    <string name="show_original">显示原文（双语）</string>
+    <string name="text_smaller">A−</string>
+    <string name="text_larger">A+</string>
+    <string name="action_text_smaller">缩小字幕</string>
+    <string name="action_text_larger">放大字幕</string>
+    <string name="action_resize">调整悬浮窗大小</string>
+    <string name="captions">字幕，点按可显示或隐藏按钮</string>
+    <string name="preview_original">잠시 스쳐가는 찰나에</string>
+    <string name="preview_translation">在短暂擦身而过的那一刻。</string>
+    <string name="stop_to_download">请先停止翻译，再切换到该语言并下载模型</string>
 </resources>

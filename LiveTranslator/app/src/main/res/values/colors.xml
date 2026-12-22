@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#2557D6</color>
-    <color name="overlay_background">#E6111A2E</color>
-    <color name="overlay_stroke">#4DFFFFFF</color>
-    <color name="overlay_button">#4A5160</color>
-    <color name="overlay_text">#F2F2F2</color>
-    <color name="overlay_dim">#B8BECB</color>
-    <color name="overlay_translation">#FFD02E</color>
-    <color name="status_ok">#4FC3F7</color>
-    <color name="status_problem">#FFAB6B</color>
+    <!-- The glass is white in light and dark mode alike, so its text is always dark. -->
+    <color name="glass_text">#0B1220</color>
+    <color name="glass_text_secondary">#333B4A</color>
+    <color name="glass_text_dim">#4A5364</color>
+    <color name="glass_accent">#0A5BD8</color>
+    <color name="glass_problem">#B93A08</color>
+    <color name="glass_button">#73FFFFFF</color>
+    <color name="glass_rim">#B3FFFFFF</color>
+    <color name="glass_ripple">#260B1220</color>
 </resources>

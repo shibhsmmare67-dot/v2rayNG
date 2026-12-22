@@ -33,7 +33,7 @@ class AudioInput(
     }
 
     private fun readLoop() {
-        val pcm = ShortArray(SpeechPipeline.WINDOW)
+        val pcm = ShortArray(SpeechSegmenter.WINDOW)
         var filled = 0
         try {
             while (running) {
@@ -65,7 +65,7 @@ class AudioInput(
     private fun createRecord(projection: MediaProjection?): AudioRecord {
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setSampleRate(SpeechPipeline.SAMPLE_RATE)
+            .setSampleRate(SpeechSegmenter.SAMPLE_RATE)
             .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
             .build()
         val builder = AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(BUFFER_BYTES)
@@ -85,6 +85,6 @@ class AudioInput(
     }
 
     private companion object {
-        const val BUFFER_BYTES = SpeechPipeline.SAMPLE_RATE * 2 // one second
+        const val BUFFER_BYTES = SpeechSegmenter.SAMPLE_RATE * 2 // one second
     }
 }

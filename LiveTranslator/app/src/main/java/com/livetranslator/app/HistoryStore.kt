@@ -53,10 +53,15 @@ class HistoryStore private constructor(context: Context) :
     }
 
     fun records(session: Long): List<CaptionRecord> = readableDatabase.rawQuery(
-        "SELECT time, source, translation FROM caption WHERE session = ? ORDER BY id",
+        "SELECT time, source, translation FROM caption WHERE session = ? ORDER BY time, id",
         arrayOf(session.toString()),
     ).use { c ->
         buildList { while (c.moveToNext()) add(CaptionRecord(c.getLong(0), c.getString(1), c.getString(2))) }
+    }
+
+    fun captionCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM caption", null).use { c ->
+        c.moveToFirst()
+        c.getInt(0)
     }
 
     fun delete(session: Long) {

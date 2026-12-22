@@ -9,12 +9,14 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -23,6 +25,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import java.io.File
 import java.util.Locale
+import java.util.TreeMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -55,7 +58,9 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private var translateFailed = false
     private var latestSegment = 0L
     private var lastFinal = 0L
-    private val recent = ArrayDeque<String>()
+    private val recent = TreeMap<Long, String>()
+    private var onlineRequests = 0
+    private var settingsObserver: AutoCloseable? = null
     private var sessionId: Long? = null
     @Volatile private var paused = false
 
@@ -64,6 +69,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        settingsObserver = settings.observe(::onSettingsChanged)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
         )
@@ -78,6 +84,18 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             else -> stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** Applies changes made in the app or in the floating window at once. */
+    private fun onSettingsChanged() {
+        overlay?.refreshSettings()
+        worker?.setLanguage(settings.lang)
+        if (settings.speak && overlay != null) enableSpeech() else if (!settings.speak) speech?.stop()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.onScreenChanged()
     }
 
     private fun start(intent: Intent) {
@@ -100,9 +118,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         }
         inputLost = false
         paused = false
-        running.value = true
+        if (startedAt.value == null) startedAt.value = SystemClock.elapsedRealtime()
         overlay?.setPaused(false)
-        overlay?.refreshSettings()
         if (settings.speak) enableSpeech()
         showStatus()
     }
@@ -174,17 +191,16 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     }
 
     private fun showStatus() {
-        val overlay = overlay ?: return
-        val lowSignal = workerState == WorkerState.SILENT
+        val captions = overlay?.captions ?: return
         when {
-            workerState == WorkerState.FAILED -> overlay.setStatus(R.string.status_failed, false)
-            inputLost -> overlay.setStatus(R.string.status_input_lost, false)
-            paused -> overlay.setStatus(R.string.status_paused, true)
-            workerState == WorkerState.LOADING -> overlay.setStatus(R.string.status_loading, true)
-            lowSignal && !settings.useMicrophone -> overlay.setStatus(R.string.status_silent, false)
-            lowSignal -> overlay.setStatus(R.string.status_mic_silent, false)
-            translateFailed -> overlay.setStatus(R.string.status_translate_failed, false)
-            else -> overlay.setStatus(R.string.status_listening, true)
+            workerState == WorkerState.FAILED -> captions.setStatus(R.string.status_failed, false)
+            inputLost -> captions.setStatus(R.string.status_input_lost, false)
+            paused -> captions.setStatus(R.string.status_paused, true)
+            workerState == WorkerState.LOADING -> captions.setStatus(R.string.status_loading, true)
+            workerState == WorkerState.SILENT ->
+                captions.setStatus(if (settings.useMicrophone) R.string.status_mic_silent else R.string.status_silent, false)
+            translateFailed -> captions.setStatus(R.string.status_translate_failed, false)
+            else -> captions.setStatus(null, true)
         }
     }
 
@@ -193,11 +209,11 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         if (paused) return
         if (caption.segment != latestSegment) {
             // The finished sentence stays readable above the new one.
-            if (lastFinal == latestSegment) overlay.showPrevious(recent.lastOrNull().orEmpty())
-            overlay.showTranslation("")
             latestSegment = caption.segment
+            overlay.captions.showPrevious(previousText())
+            overlay.captions.showTranslation("")
         }
-        overlay.showOriginal(caption.text)
+        overlay.captions.showOriginal(caption.text)
         if (caption.isFinal) finals.trySend(caption) else partials.value = caption
     }
 
@@ -206,42 +222,61 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         val text = translateOffline(caption) ?: return
         // The sentence may have been completed or replaced while it was being translated.
         if (partials.value == caption && caption.segment == latestSegment && caption.segment > lastFinal) {
-            overlay?.showTranslation(text)
+            overlay?.captions?.showTranslation(text)
         }
     }
 
+    /** Shows the fast on-device translation at once; a better online one replaces it later. */
     private suspend fun translateFinal(caption: Caption) {
         lastFinal = caption.segment
         val time = System.currentTimeMillis()
-        val text = translateOnline(caption) ?: translateOffline(caption)
+        val context = recent.values.toList()
+        val quick = translateOffline(caption)
+        if (quick != null) showFinal(caption.segment, quick)
+        val online = settings.cloudConfigured && caption.lang in OfflineTranslator.SUPPORTED &&
+            onlineRequests < MAX_ONLINE_REQUESTS
+        if (!online) {
+            finishFinal(caption, time, quick)
+            return
+        }
+        // Not awaited: a slow service must not hold up the next sentence.
+        onlineRequests++
+        scope.launch {
+            val better = try {
+                translateOnline(caption, context)
+            } finally {
+                onlineRequests--
+            }
+            if (better != null) showFinal(caption.segment, better)
+            finishFinal(caption, time, better ?: quick)
+        }
+    }
+
+    private fun showFinal(segment: Long, text: String) {
+        recent[segment] = text
+        while (recent.size > CONTEXT_LINES) recent.remove(recent.firstKey())
+        val captions = overlay?.captions ?: return
+        if (segment == latestSegment) captions.showTranslation(text)
+        captions.showPrevious(previousText())
+    }
+
+    /** The newest finished sentence before the one on screen. */
+    private fun previousText(): String = recent.headMap(latestSegment).let { if (it.isEmpty()) "" else it.getValue(it.lastKey()) }
+
+    private suspend fun finishFinal(caption: Caption, time: Long, text: String?) {
         translateFailed = text == null
         showStatus()
-        if (text != null) {
-            // Once the next sentence is on screen, this one moves to the line above it.
-            if (caption.segment == latestSegment) {
-                overlay?.showPrevious(recent.lastOrNull().orEmpty())
-                overlay?.showTranslation(text)
-            } else {
-                overlay?.showPrevious(text)
-            }
-            recent.addLast(text)
-            if (recent.size > CONTEXT_LINES) recent.removeFirst()
-            speak(text)
-        }
+        if (text != null) speak(text)
         if (settings.saveHistory) save(CaptionRecord(time, caption.text, text.orEmpty()))
     }
 
-    private suspend fun translateOnline(caption: Caption): String? {
-        if (!settings.cloudConfigured || caption.lang !in OfflineTranslator.SUPPORTED) return null
-        return try {
-            CloudTranslator(settings.cloudUrl, settings.cloudKey, settings.cloudModel)
-                .translate(caption.text, recent.toList())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w("Online translation failed, using on-device translation", e)
-            null
-        }
+    private suspend fun translateOnline(caption: Caption, context: List<String>): String? = try {
+        CloudTranslator(settings.cloudUrl, settings.cloudKey, settings.cloudModel).translate(caption.text, context)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Online translation failed, using on-device translation", e)
+        null
     }
 
     private suspend fun translateOffline(caption: Caption): String? = try {
@@ -284,7 +319,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
                     )
                 } else {
                     settings.speak = false
-                    overlay?.refreshSettings()
+                    speech = null
+                    engine.shutdown()
                     Toast.makeText(this, R.string.speak_unavailable, Toast.LENGTH_LONG).show()
                 }
             }
@@ -294,7 +330,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private fun speak(text: String) {
         // Through the microphone the app would hear and translate itself.
         if (settings.speak && speechReady && !settings.useMicrophone) {
-            speech?.speak(text, TextToSpeech.QUEUE_ADD, null, null)
+            // Cutting off an old sentence keeps the voice in step with the stream.
+            speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
         }
     }
 
@@ -304,8 +341,6 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         while (next != settings.lang && !modelStore(this).isReady(next.speechModel)) next = next.next()
         if (next == settings.lang) return
         settings.lang = next
-        worker?.setLanguage(next)
-        overlay?.refreshSettings()
         scope.launch {
             val ready = runCatching { OfflineTranslator.isReady(next.translateCodes) }.getOrDefault(false)
             if (!ready) {
@@ -320,13 +355,9 @@ class CaptionService : Service(), CaptionOverlay.Actions {
 
     override fun onSpeakClick() {
         settings.speak = !settings.speak
-        if (settings.speak) {
-            enableSpeech()
-            if (settings.useMicrophone) Toast.makeText(this, R.string.speak_needs_internal, Toast.LENGTH_LONG).show()
-        } else {
-            speech?.stop()
+        if (settings.speak && settings.useMicrophone) {
+            Toast.makeText(this, R.string.speak_needs_internal, Toast.LENGTH_LONG).show()
         }
-        overlay?.refreshSettings()
     }
 
     override fun onPauseClick() {
@@ -347,7 +378,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     override fun onCloseClick() = stopSelf()
 
     override fun onDestroy() {
-        running.value = false
+        startedAt.value = null
+        settingsObserver?.close()
         closeInput()
         worker?.close()
         overlay?.remove()
@@ -379,13 +411,16 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         private const val CHANNEL = "captions"
         private const val NOTIFICATION = 1
         private const val CONTEXT_LINES = 4
+        private const val MAX_ONLINE_REQUESTS = 3
         private const val ACTION_START = "start"
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_STOP = "stop"
         private const val EXTRA_CONSENT = "consent"
 
-        private val running = MutableStateFlow(false)
-        val isRunning: StateFlow<Boolean> = running.asStateFlow()
+        private val startedAt = MutableStateFlow<Long?>(null)
+
+        /** When captions started, in [SystemClock.elapsedRealtime], or null while stopped. */
+        val runningSince: StateFlow<Long?> = startedAt.asStateFlow()
 
         fun modelStore(context: Context) = ModelStore(File(context.filesDir, "models"))
 
