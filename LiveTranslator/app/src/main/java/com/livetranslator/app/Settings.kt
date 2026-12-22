@@ -1,5 +1,6 @@
 package com.livetranslator.app
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -20,6 +21,16 @@ class Settings(context: Context) {
     var saveHistory: Boolean by flag("save_history", true)
     /** The app is either white or black. */
     var dark: Boolean by flag("dark", false)
+
+    /** Whether to translate with the large model on this phone, which small phones have no room for. */
+    var largeModel: Boolean
+        get() = if (prefs.contains("large_model")) prefs.getBoolean("large_model", false) else plentyOfMemory
+        set(value) = prefs.edit { putBoolean("large_model", value) }
+    private val plentyOfMemory by lazy {
+        val info = ActivityManager.MemoryInfo()
+        context.applicationContext.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+        info.totalMem >= MEMORY_FOR_LARGE_MODEL
+    }
     var useCloud: Boolean by flag("cloud", false)
 
     /** Claude, or else a service given by address. Those who set one up before keep it. */
@@ -116,6 +127,8 @@ class Settings(context: Context) {
     }
 
     companion object {
+        // Phones sold with 8 GB report a little over 7.
+        private const val MEMORY_FOR_LARGE_MODEL = 6_500_000_000
         const val MIN_WIDTH = 170
         const val DEFAULT_WIDTH = 300
         const val MIN_HEIGHT = 90

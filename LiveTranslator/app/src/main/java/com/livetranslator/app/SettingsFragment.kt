@@ -13,8 +13,10 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.livetranslator.app.databinding.FragmentSettingsBinding
 import com.livetranslator.app.databinding.SettingSliderBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Every change is applied at once, also to a floating window that is already open. */
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
@@ -46,6 +48,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 App.applyTheme(dark)
             }
         }
+        bindOffline(views, settings)
         bindOnline(views, settings)
 
         // Also follows changes made in the floating window.
@@ -56,6 +59,25 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             preview.refresh()
         }
         preview.refresh()
+    }
+
+    private fun bindOffline(views: FragmentSettingsBinding, settings: Settings) {
+        val store = CaptionService.modelStore(requireContext())
+        fun showDelete() {
+            views.deleteLarge.isVisible = !settings.largeModel && store.takesSpace(AppModel.TRANSLATION)
+        }
+        showDelete()
+        views.offlineModel.check(if (settings.largeModel) R.id.offline_large else R.id.offline_small)
+        views.offlineModel.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) settings.largeModel = id == R.id.offline_large
+            showDelete()
+        }
+        views.deleteLarge.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                withContext(Dispatchers.IO) { store.delete(AppModel.TRANSLATION) }
+                showDelete()
+            }
+        }
     }
 
     private fun bindOnline(views: FragmentSettingsBinding, settings: Settings) {

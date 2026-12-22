@@ -53,7 +53,7 @@ class RealSpeechTest {
     fun captionsFollowLiveSpeech() {
         assumeTrue("SPEECH_TEST_DIR is not set", root != null)
         val store = ModelStore(File(root, "models"))
-        val bytes = File(store.directory(SpeechModel.SENSE_VOICE), "test_wavs/ko.wav").readBytes()
+        val bytes = File(store.directory(AppModel.SENSE_VOICE), "test_wavs/ko.wav").readBytes()
         val pcm = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         val speech = FloatArray(pcm.remaining()) { pcm.get(it) / 32768f }
         val audio = speech + FloatArray(16_000)

@@ -10,18 +10,23 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** Stores speech models under [root] and downloads missing ones, resuming partial files. */
+/** Stores models under [root] and downloads missing ones, resuming partial files. */
 class ModelStore(
     private val root: File,
     private val hosts: List<String> = listOf("https://huggingface.co", "https://hf-mirror.com"),
 ) {
-    fun directory(model: SpeechModel) = File(root, model.name.lowercase())
+    fun directory(model: AppModel) = File(root, model.name.lowercase())
 
     /** Files only get their final name after their hash was checked, so the size is enough here. */
-    fun isReady(model: SpeechModel): Boolean =
+    fun isReady(model: AppModel): Boolean =
         model.files.all { File(directory(model), it.name).length() == it.bytes }
 
-    suspend fun download(model: SpeechModel, onProgress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+    /** Also removes a download that was not finished. */
+    fun delete(model: AppModel): Boolean = directory(model).deleteRecursively()
+
+    fun takesSpace(model: AppModel): Boolean = directory(model).list()?.isNotEmpty() == true
+
+    suspend fun download(model: AppModel, onProgress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val dir = directory(model)
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
         var finished = 0L
@@ -35,7 +40,7 @@ class ModelStore(
     }
 
     private suspend fun downloadFromAnyHost(
-        model: SpeechModel,
+        model: AppModel,
         file: ModelFile,
         dir: File,
         onProgress: (Long) -> Unit,

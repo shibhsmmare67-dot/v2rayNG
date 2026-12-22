@@ -14,8 +14,13 @@ import kotlinx.coroutines.launch
 sealed interface DownloadState {
     data object Idle : DownloadState
     data class Speech(val percent: Int) : DownloadState
+    /** The large translation model. */
+    data class Large(val percent: Int) : DownloadState
+
+    /** The small translation models, which do not report progress. */
     data object Translation : DownloadState
     data object SpeechFailed : DownloadState
+    data object LargeFailed : DownloadState
     data object TranslationFailed : DownloadState
 }
 
@@ -26,23 +31,29 @@ object ModelDownloads {
     val state: StateFlow<DownloadState> = mutableState.asStateFlow()
     private var job: Job? = null
 
-    fun start(context: Context, lang: SourceLang) {
+    fun start(context: Context, lang: SourceLang, large: Boolean) {
         if (job?.isActive == true) return
         val store = CaptionService.modelStore(context.applicationContext)
         job = scope.launch {
-            mutableState.value = DownloadState.Speech(0)
-            val speech = attempt("speech model ${lang.speechModel}") {
-                store.download(lang.speechModel) { done ->
-                    mutableState.value = DownloadState.Speech((done * 100 / lang.speechModel.totalBytes).toInt())
-                }
-            }
-            if (!speech) {
+            if (!files(store, lang.speechModel, DownloadState::Speech)) {
                 mutableState.value = DownloadState.SpeechFailed
+                return@launch
+            }
+            if (large) {
+                val done = files(store, AppModel.TRANSLATION, DownloadState::Large)
+                mutableState.value = if (done) DownloadState.Idle else DownloadState.LargeFailed
                 return@launch
             }
             mutableState.value = DownloadState.Translation
             val translation = attempt("translation models") { OfflineTranslator.download(lang.translateCodes) }
             mutableState.value = if (translation) DownloadState.Idle else DownloadState.TranslationFailed
+        }
+    }
+
+    private suspend fun files(store: ModelStore, model: AppModel, state: (Int) -> DownloadState): Boolean {
+        mutableState.value = state(0)
+        return attempt("model $model") {
+            store.download(model) { done -> mutableState.value = state((done * 100 / model.totalBytes).toInt()) }
         }
     }
 

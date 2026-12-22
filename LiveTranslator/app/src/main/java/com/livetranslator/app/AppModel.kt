@@ -1,7 +1,7 @@
 package com.livetranslator.app
 
-/** Speech models downloaded on first use. Hashes are pinned, so any mirror can serve them. */
-enum class SpeechModel(val repository: String, val files: List<ModelFile>) {
+/** Models downloaded on first use. Hashes are pinned, so any mirror can serve them. */
+enum class AppModel(val repository: String, val files: List<ModelFile>) {
     /** English, Korean and Japanese. */
     SENSE_VOICE(
         "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
@@ -18,6 +18,12 @@ enum class SpeechModel(val repository: String, val files: List<ModelFile>) {
             ModelFile("joiner-epoch-12-avg-5.int8.onnx", 1_033_417, "6ee983924b39ed7d5a57a57963daeaaeafcfc2095f0eae5bb0446fbba34842cf", "exp/"),
             ModelFile("encoder-epoch-12-avg-5.int8.onnx", 154_671_320, "9ceb14519103b854bafb41b952ac0aaedc037825c9d5aa991a8849f93d8cfc7d", "exp/"),
         ),
+    ),
+
+    /** Tencent Hy-MT3 1.8B: translates between all supported languages. See [LocalModel]. */
+    TRANSLATION(
+        "tencent/Hy-MT3-1.8B-GGUF",
+        listOf(ModelFile("Hy-MT3-1.8B-Q4_K_M.gguf", 1_348_432_160, "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942")),
     );
 
     val totalBytes: Long get() = files.sumOf { it.bytes }

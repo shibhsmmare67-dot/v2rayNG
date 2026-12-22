@@ -19,7 +19,7 @@ class ModelStoreTest {
     @get:Rule val folder = TemporaryFolder()
     private lateinit var server: HttpServer
     private val ranges = mutableListOf<String?>()
-    private val model = SpeechModel.THAI
+    private val model = AppModel.THAI
     private val tokens = model.files.first()
 
     @Before

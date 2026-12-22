@@ -52,7 +52,7 @@ class SpeechEngine(
 
     private fun modelConfig(dir: File, threads: Int): OfflineModelConfig {
         fun path(name: String) = File(dir, name).path
-        return if (lang.speechModel == SpeechModel.THAI) {
+        return if (lang.speechModel == AppModel.THAI) {
             OfflineModelConfig(
                 transducer = OfflineTransducerModelConfig(
                     encoder = path("encoder-epoch-12-avg-5.int8.onnx"),

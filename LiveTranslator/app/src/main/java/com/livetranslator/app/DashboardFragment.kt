@@ -50,7 +50,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         views.engine.set(R.drawable.ic_translate, R.string.section_engine) { openTab(R.id.tab_settings) }
         views.records.set(R.drawable.ic_history, R.string.action_history) { openTab(R.id.tab_history) }
         views.previewCard.setOnClickListener { openTab(R.id.tab_settings) }
-        views.download.setOnClickListener { ModelDownloads.start(requireContext(), settings.lang) }
+        views.download.setOnClickListener { ModelDownloads.start(requireContext(), settings.lang, settings.largeModel) }
         views.start.setOnClickListener { onStartClick(settings) }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -65,7 +65,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
                         views.source.value.setText(if (settings.useMicrophone) R.string.source_mic else R.string.source_internal)
                         views.engine.value.setText(
                             when {
-                                !settings.cloudConfigured -> R.string.engine_offline
+                                !settings.cloudConfigured -> if (settings.largeModel) R.string.engine_large else R.string.engine_offline
                                 settings.useClaude -> R.string.provider_claude
                                 else -> R.string.section_online
                             },
@@ -112,8 +112,10 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
 
     private suspend fun showModels(views: FragmentDashboardBinding, settings: Settings, download: DownloadState) {
         val lang = settings.lang
-        val speechReady = CaptionService.modelStore(requireContext()).isReady(lang.speechModel)
-        val translationReady = try {
+        val store = CaptionService.modelStore(requireContext())
+        val speechReady = store.isReady(lang.speechModel)
+        val largeReady = settings.largeModel && store.isReady(AppModel.TRANSLATION)
+        val smallReady = try {
             OfflineTranslator.isReady(lang.translateCodes)
         } catch (e: CancellationException) {
             throw e
@@ -121,21 +123,29 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
             Log.w("Cannot query translation models", e)
             false
         }
-        modelsReady = speechReady && (translationReady || settings.cloudConfigured)
-        val busy = download is DownloadState.Speech || download is DownloadState.Translation
+        // The small model is enough to start with, but the chosen one is still offered.
+        val translationReady = if (settings.largeModel) largeReady else smallReady
+        modelsReady = speechReady && (translationReady || smallReady || settings.cloudConfigured)
+        val busy = download is DownloadState.Speech || download is DownloadState.Large || download is DownloadState.Translation
         val megabytes = lang.speechModel.totalBytes / 1_000_000
+        val largeMegabytes = AppModel.TRANSLATION.totalBytes / 1_000_000
         views.modelStatus.text = when {
             download is DownloadState.Speech -> getString(R.string.models_downloading_speech, download.percent, megabytes)
+            download is DownloadState.Large -> getString(R.string.models_downloading_large, download.percent, largeMegabytes)
             download is DownloadState.Translation -> getString(R.string.models_downloading_translation)
             speechReady && translationReady -> getString(R.string.models_ready)
             download is DownloadState.SpeechFailed -> getString(R.string.models_failed_speech)
+            download is DownloadState.LargeFailed -> getString(R.string.models_failed_large)
             download is DownloadState.TranslationFailed -> getString(R.string.models_failed_translation)
+            speechReady && settings.largeModel -> getString(R.string.models_missing_large, largeMegabytes)
             speechReady -> getString(R.string.models_missing_translation)
+            settings.largeModel -> getString(R.string.models_missing_with_large, megabytes, largeMegabytes)
             else -> getString(R.string.models_missing, megabytes)
         }
         views.progress.isVisible = busy
         views.progress.isIndeterminate = download is DownloadState.Translation
         if (download is DownloadState.Speech) views.progress.setProgressCompat(download.percent, false)
+        if (download is DownloadState.Large) views.progress.setProgressCompat(download.percent, false)
         views.download.isVisible = !busy && !(speechReady && translationReady)
     }
 

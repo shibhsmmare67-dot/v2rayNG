@@ -28,10 +28,21 @@ android {
         applicationId = "com.livetranslator.app"
         minSdk = 29 // First version that can capture the sound of other apps.
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         // Phones are arm64; pass -Pabi=x86_64 to build for an emulator.
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
+        externalNativeBuild.cmake {
+            arguments += listOf("-DANDROID_STL=c++_shared", "-DCMAKE_BUILD_TYPE=Release")
+            // An existing checkout of the translation engine saves downloading it again.
+            providers.environmentVariable("LLAMA_SOURCE_DIR").orNull?.let { arguments += "-DFETCHCONTENT_SOURCE_DIR_LLAMA=$it" }
+        }
+    }
+
+    ndkVersion = "29.0.14206865"
+    externalNativeBuild.cmake {
+        path("src/main/cpp/CMakeLists.txt")
+        version = "3.22.1+"
     }
 
     buildFeatures { viewBinding = true }
@@ -77,4 +88,6 @@ tasks.withType<Test>().configureEach {
         systemProperty("java.library.path", "$dir/lib")
         maxHeapSize = "2g"
     }
+    // Set LOCAL_MODEL_TEST_DIR to also run the translation test with the real model; see README.md.
+    providers.environmentVariable("LOCAL_MODEL_TEST_DIR").orNull?.let { environment("LOCAL_MODEL_TEST_DIR", it) }
 }

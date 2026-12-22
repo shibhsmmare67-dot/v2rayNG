@@ -24,6 +24,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,13 +41,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** @property revision which version of the sentence this is, as numbered by [Transcript] */
-private class Heard(val caption: Caption, val revision: Int)
+private class Heard(val caption: Caption, val revision: Int) {
+    private val at = SystemClock.elapsedRealtime()
+    val age: Long get() = SystemClock.elapsedRealtime() - at
+}
 
 /** Keeps listening, translating and showing captions while other apps are in front. */
 class CaptionService : Service(), CaptionOverlay.Actions {
     private val scope = MainScope()
     private val main = Handler(Looper.getMainLooper())
     private val offline = OfflineTranslator()
+    private var local: LocalModel? = null
     private val finals = Channel<Heard>(Channel.UNLIMITED)
     private val partials = MutableStateFlow<Heard?>(null)
     private val transcript = Transcript()
@@ -102,6 +107,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         overlay?.refreshSettings()
         worker?.setLanguage(settings.lang)
         if (settings.onlineTranslator() == null) onlineProblem = null
+        prepareLocalModel()
         showStatus()
         if (settings.speak && overlay != null) enableSpeech() else if (!settings.speak) speech?.stop()
     }
@@ -122,6 +128,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             settings.useMicrophone = projection == null
             if (overlay == null) overlay = CaptionOverlay(this, settings, transcript, this)
             ensureWorker()
+            prepareLocalModel()
             input = AudioInput(projection, ::onAudio) { main.post(::onInputLost) }
         } catch (e: Exception) {
             Log.e("Cannot start captions, microphone=${consent == null}", e)
@@ -184,6 +191,27 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         )
     }
 
+    /** Loads the large model ahead of the first sentence, or frees its memory. */
+    private fun prepareLocalModel() {
+        if (overlay == null) return
+        if (!settings.largeModel) {
+            local?.close()
+            local = null
+        } else if (settings.onlineTranslator() == null) {
+            localModel()
+        }
+    }
+
+    /** The large model, or null when it is switched off or not downloaded. */
+    private fun localModel(): LocalModel? {
+        if (!settings.largeModel) return null
+        local?.let { return it }
+        val store = modelStore(this)
+        if (!store.isReady(AppModel.TRANSLATION)) return null
+        val file = File(store.directory(AppModel.TRANSLATION), AppModel.TRANSLATION.files.single().name)
+        return LocalModel(file).also { local = it }
+    }
+
     private fun onAudio(window: FloatArray) {
         if (!paused) worker?.offer(window)
     }
@@ -234,7 +262,9 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private suspend fun translatePartial(first: Heard) {
         val online = settings.onlineTranslator()
         if (online == null) {
-            val text = translateOffline(first.caption) ?: return
+            // A phone that needs this long should save its strength for finished sentences.
+            if ((local?.lastMillis ?: 0) > MAX_DRAFT_TIME) return
+            val text = translateOffline(first) ?: return
             transcript.translate(first.caption.segment, first.revision, text)
             return
         }
@@ -257,7 +287,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         val time = System.currentTimeMillis()
         val online = settings.onlineTranslator()
         if (online == null || heard.caption.lang !in OfflineTranslator.SUPPORTED || onlineRequests >= MAX_ONLINE_REQUESTS) {
-            finishFinal(heard, time, translateOffline(heard.caption))
+            finishFinal(heard, time, translateOffline(heard))
             return
         }
         // Not awaited: a slow service must not hold up the next sentence.
@@ -268,7 +298,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             } finally {
                 onlineRequests--
             }
-            finishFinal(heard, time, text ?: translateOffline(heard.caption))
+            finishFinal(heard, time, text ?: translateOffline(heard))
         }
     }
 
@@ -301,7 +331,23 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         }
     }
 
-    private suspend fun translateOffline(caption: Caption): String? = try {
+    private suspend fun translateOffline(heard: Heard): String? {
+        val model = localModel()
+        if (model == null || heard.caption.lang !in OfflineTranslator.SUPPORTED) return translateSmall(heard.caption)
+        // When the phone cannot keep up, a rough translation now beats a good one far behind the stream.
+        if (heard.age > MAX_DELAY) translateSmall(heard.caption)?.let { return it }
+        val segment = heard.caption.segment
+        return try {
+            model.translate(heard.caption.text, transcript.before(segment, CONTEXT_LINES)) { soFar ->
+                main.post { transcript.progress(segment, heard.revision, soFar) }
+            }
+        } catch (e: IOException) {
+            Log.w("Large on-device model failed for ${heard.caption.lang}", e)
+            translateSmall(heard.caption)
+        }
+    }
+
+    private suspend fun translateSmall(caption: Caption): String? = try {
         offline.translate(caption.text, caption.lang)
     } catch (e: CancellationException) {
         throw e
@@ -363,6 +409,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         while (next != settings.lang && !modelStore(this).isReady(next.speechModel)) next = next.next()
         if (next == settings.lang) return
         settings.lang = next
+        if (localModel() != null) return
         scope.launch {
             val ready = runCatching { OfflineTranslator.isReady(next.translateCodes) }.getOrDefault(false)
             if (!ready) {
@@ -413,6 +460,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         speech?.shutdown()
         scope.cancel()
         offline.close()
+        local?.close()
         super.onDestroy()
     }
 
@@ -440,6 +488,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         private const val MAX_ONLINE_REQUESTS = 4
         private const val DRAFT_INTERVAL = 1_500L
         private const val MIN_DRAFT = 4
+        private const val MAX_DRAFT_TIME = 1_500L
+        private const val MAX_DELAY = 8_000L
         private const val ACTION_START = "start"
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_STOP = "stop"

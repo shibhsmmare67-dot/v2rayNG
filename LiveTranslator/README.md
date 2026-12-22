@@ -6,7 +6,7 @@
 
 需要 Android 10 以上、arm64 手机。
 
-1. 安装 APK，选择直播语言，点“下载模型”（英/韩/日约 240 MB，泰语约 160 MB，另有 Google 翻译模型）。
+1. 安装 APK，选择直播语言，点“下载模型”（英/韩/日约 240 MB，泰语约 160 MB，另有高质量翻译模型约 1.35 GB，或小巧的 Google 模型）。
 2. 点“开始翻译”，按提示允许悬浮窗、录音和屏幕录制。应用只读取声音，不保存画面或录音。
 3. 切到直播应用即可。拖悬浮窗顶部可移动，拖右下角改变宽高：窗口越大，看到的翻译越多；在字幕上滑动可翻看前面的内容，点字幕可隐藏按钮。功能按钮或缩小后的圆点会打开侧边菜单，可切换语言、内录/麦克风、双语/译文、字号、朗读和暂停。
 4. “翻译记录”按每次直播保存，可导出为 TXT。
@@ -16,12 +16,13 @@
 ## 工作方式
 
 - 语音识别在手机上完成：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，英/韩/日用 SenseVoice，泰语用 Zipformer。
-- 翻译默认用 Google ML Kit 离线完成，质量有限。在“设置 → AI 翻译”填写自己的 Claude API 密钥，或任何兼容 OpenAI 接口的服务，译文会联系前文、通顺得多；此时识别出的文字会发送给该服务并由其收费，失败时自动改用离线翻译。
+- 翻译默认在手机上完成。内存 8 GB 以上的手机默认用腾讯 [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF)（Apache-2.0），由 [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT）运行，会联系前两句；其余手机默认用 Google ML Kit，质量有限。可在“设置 → 离线翻译”切换。大模型未就绪、出错或跟不上时改用 ML Kit（如已下载）。
+- 也可以用在线服务：在“设置 → AI 翻译”填写自己的 Claude API 密钥，或任何兼容 OpenAI 接口的服务，译文会联系前文、通顺得多；此时识别出的文字会发送给该服务并由其收费，失败时自动改用离线翻译。
 - 模型从 Hugging Face 下载，失败时改用 hf-mirror.com，并核对 SHA-256。
 
 ## 构建
 
-安装 JDK 17+ 和 Android SDK，然后：
+安装 JDK 17+、Android SDK、NDK 29.0.14206865、CMake 3.22+ 和 Ninja，然后（首次构建会用 git 下载 llama.cpp；已有源码时可用 `LLAMA_SOURCE_DIR` 指定）：
 
 ```sh
 ./gradlew :app:assembleRelease   # app/build/outputs/apk/release/app-release.apk
@@ -32,3 +33,5 @@ Release 默认用本机的调试密钥签名。换一台机器构建的 APK 签�
 
 用真实模型和录音测试识别：把 `SPEECH_TEST_DIR` 指向一个文件夹，其中包含 `silero_vad.onnx`、`lib/`（sherpa-onnx 的 Linux JNI 库）、
 `models/sense_voice/` 和 `models/thai/`（sherpa-onnx 发布的模型包内容，含 `test_wavs/`）。未设置时跳过这些测试。
+
+用真实模型测试翻译：把 `LOCAL_MODEL_TEST_DIR` 指向一个文件夹，其中包含 `model.gguf`、`liblocaltranslator.so` 和 `bin/`（用电脑的编译器构建 `app/src/main/cpp` 得到）。未设置时跳过。

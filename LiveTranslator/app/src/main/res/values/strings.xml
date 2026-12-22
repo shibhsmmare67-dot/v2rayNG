@@ -31,6 +31,10 @@
     <string name="models_downloading_translation">正在从 Google 下载翻译模型…</string>
     <string name="models_failed_speech">语音模型下载失败。请检查网络后重试，会从中断处继续</string>
     <string name="models_failed_translation">翻译模型下载失败。它由 Google 提供，请确认能访问 Google 后重试，或改用在线翻译</string>
+    <string name="models_missing_large">可以开始使用。再下载高质量翻译模型（约 %1$d MB），译文会通顺得多，建议连接 Wi-Fi</string>
+    <string name="models_missing_with_large">首次使用需要下载语音模型（约 %1$d MB）和高质量翻译模型（约 %2$d MB），建议连接 Wi-Fi</string>
+    <string name="models_downloading_large">正在下载高质量翻译模型 %1$d%%（共 %2$d MB），请不要关闭应用</string>
+    <string name="models_failed_large">翻译模型下载失败。请检查网络和剩余空间（需要约 1.5 GB）后重试，会从中断处继续</string>
     <string name="action_download">下载模型</string>
 
     <string name="save_history">保存翻译记录</string>
@@ -86,6 +90,11 @@
     <string name="state_running">正在翻译</string>
     <string name="section_engine">翻译方式</string>
     <string name="engine_offline">离线翻译</string>
+    <string name="engine_large">离线 · 高质量</string>
+    <string name="offline_large">高质量</string>
+    <string name="offline_small">小巧</string>
+    <string name="offline_hint">都在手机上翻译，免费、不限次数、不用联网。\n高质量：腾讯混元翻译模型，约 1.35 GB，建议内存 8 GB 以上，会更耗电。在仪表盘下载。\n小巧：Google 模型，省电、速度快，但译文生硬。</string>
+    <string name="delete_large">删除高质量模型，释放空间</string>
     <string name="section_overlay">悬浮窗</string>
     <string name="section_captions">字幕</string>
     <string name="overlay_width">宽度</string>

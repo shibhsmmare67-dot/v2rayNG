@@ -17,8 +17,8 @@ enum class SourceLang(
     ENGLISH("en", "en", R.string.lang_en, R.string.lang_en_short),
     THAI(null, "th", R.string.lang_th, R.string.lang_th_short);
 
-    val speechModel: SpeechModel
-        get() = if (this == THAI) SpeechModel.THAI else SpeechModel.SENSE_VOICE
+    val speechModel: AppModel
+        get() = if (this == THAI) AppModel.THAI else AppModel.SENSE_VOICE
 
     /** Every language that may need translating while this option is selected. */
     val translateCodes: Set<String>
