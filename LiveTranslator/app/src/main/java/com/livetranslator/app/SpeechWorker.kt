@@ -44,9 +44,15 @@ class SpeechWorker(
         discard = true
     }
 
-    /** Never blocks. When the device cannot keep up, the oldest audio is dropped. */
+    /**
+     * Never blocks. When the device cannot keep up, the whole backlog is dropped at once: dropping
+     * single windows would leave only fragments that cannot be recognised.
+     */
     fun offer(window: FloatArray) {
-        while (!queue.offer(window)) queue.poll()
+        if (!queue.offer(window)) {
+            queue.clear()
+            queue.offer(window)
+        }
     }
 
     override fun close() {
