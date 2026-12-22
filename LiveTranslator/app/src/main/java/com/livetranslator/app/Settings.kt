@@ -3,6 +3,9 @@ package com.livetranslator.app
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import kotlin.math.roundToLong
+
+data class Usage(val input: Long, val output: Long, val dollars: Double)
 
 /** User preferences. */
 class Settings(context: Context) {
@@ -15,7 +18,21 @@ class Settings(context: Context) {
     var bilingual: Boolean by flag("bilingual", true)
     var speak: Boolean by flag("speak", false)
     var saveHistory: Boolean by flag("save_history", true)
+    /** The app is either white or black. */
+    var dark: Boolean by flag("dark", false)
     var useCloud: Boolean by flag("cloud", false)
+
+    /** Claude, or else a service given by address. Those who set one up before keep it. */
+    var useClaude: Boolean
+        get() = prefs.getBoolean("use_claude", cloudUrl.isBlank())
+        set(value) = prefs.edit { putBoolean("use_claude", value) }
+    var claudeKey: String by text("claude_key")
+    var claudeModel: ClaudeModel
+        get() = ClaudeModel.fromName(prefs.getString("claude_model", null))
+        set(value) = prefs.edit { putString("claude_model", value.name) }
+
+    /** Whether sentences are also translated online while they are still being spoken. */
+    var liveDrafts: Boolean by flag("live_drafts", true)
     var cloudUrl: String by text("cloud_url")
     var cloudKey: String by text("cloud_key")
     var cloudModel: String by text("cloud_model")
@@ -35,7 +52,37 @@ class Settings(context: Context) {
     var overlayY: Int by number("overlay_y", 300)
 
     val cloudConfigured: Boolean
-        get() = useCloud && cloudUrl.startsWith("https://") && cloudModel.isNotBlank()
+        get() = onlineTranslator() != null
+
+    /** The chosen online service, or null when it is switched off or not set up. */
+    fun onlineTranslator(): OnlineTranslator? = when {
+        !useCloud -> null
+        useClaude -> if (claudeKey.isBlank()) null else claude(claudeModel)
+        cloudUrl.startsWith("https://") && cloudModel.isNotBlank() -> CompatibleTranslator(cloudUrl, cloudKey, cloudModel)
+        else -> null
+    }
+
+    private fun claude(model: ClaudeModel) = ClaudeTranslator(claudeKey, model) { input, output -> addUsage(model, input, output) }
+
+    /** Tokens used by Claude and their list price in US dollars since the last reset. */
+    val claudeUsage: Usage
+        get() = Usage(
+            prefs.getLong("usage_input", 0),
+            prefs.getLong("usage_output", 0),
+            prefs.getLong("usage_micro_dollars", 0) / 1e6,
+        )
+
+    // Requests finish on several threads, and several instances of this class exist.
+    private fun addUsage(model: ClaudeModel, input: Long, output: Long) = synchronized(Settings::class.java) {
+        val now = claudeUsage
+        prefs.edit {
+            putLong("usage_input", now.input + input)
+            putLong("usage_output", now.output + output)
+            putLong("usage_micro_dollars", ((now.dollars + model.cost(input, output)) * 1e6).roundToLong())
+        }
+    }
+
+    fun resetUsage() = prefs.edit { listOf("usage_input", "usage_output", "usage_micro_dollars").forEach(::remove) }
 
     /** Saves everything at once, so observers never see a mix of old and new values. */
     fun saveOverlayBounds(x: Int, y: Int, width: Int, height: Int) = prefs.edit {
@@ -51,7 +98,10 @@ class Settings(context: Context) {
 
     /** Calls [onChange] on the main thread after every change until the result is closed. */
     fun observe(onChange: () -> Unit): AutoCloseable {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> onChange() }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            // Counted after every sentence; nothing on screen has to react to it.
+            if (key?.startsWith("usage_") != true) onChange()
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return AutoCloseable { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
@@ -69,8 +119,8 @@ class Settings(context: Context) {
         const val MIN_WIDTH = 170
         const val DEFAULT_WIDTH = 300
         const val MIN_HEIGHT = 90
-        const val DEFAULT_HEIGHT = 150
-        const val MAX_HEIGHT = 480
+        const val DEFAULT_HEIGHT = 200
+        const val MAX_HEIGHT = 700
         const val MIN_TEXT = 11
         const val MAX_TEXT = 32
         const val MIN_OPACITY = 35

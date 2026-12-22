@@ -1,6 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:colorBackground">@color/background</item>
+        <item name="colorPrimary">@color/ink</item>
+        <item name="colorOnPrimary">@color/on_ink</item>
+        <item name="colorPrimaryContainer">@color/ink</item>
+        <item name="colorOnPrimaryContainer">@color/on_ink</item>
+        <item name="colorPrimaryInverse">@color/on_ink</item>
+        <item name="colorSecondary">@color/ink</item>
+        <item name="colorOnSecondary">@color/on_ink</item>
+        <item name="colorSecondaryContainer">@color/selected</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
+        <item name="colorTertiary">@color/ink</item>
+        <item name="colorOnTertiary">@color/on_ink</item>
+        <item name="colorTertiaryContainer">@color/selected</item>
+        <item name="colorOnTertiaryContainer">@color/ink</item>
+        <item name="colorOnBackground">@color/ink</item>
+        <item name="colorSurface">@color/background</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorSurfaceVariant">@color/card_high</item>
+        <item name="colorOnSurfaceVariant">@color/ink_soft</item>
+        <item name="colorSurfaceInverse">@color/ink</item>
+        <item name="colorOnSurfaceInverse">@color/on_ink</item>
+        <item name="colorSurfaceBright">@color/background</item>
+        <item name="colorSurfaceDim">@color/card_high</item>
+        <item name="colorSurfaceContainerLowest">@color/background</item>
+        <item name="colorSurfaceContainerLow">@color/card</item>
+        <item name="colorSurfaceContainer">@color/card</item>
+        <item name="colorSurfaceContainerHigh">@color/card_high</item>
+        <item name="colorSurfaceContainerHighest">@color/card_high</item>
+        <item name="colorOutline">@color/ink_soft</item>
+        <item name="colorOutlineVariant">@color/line</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
         <item name="materialCardViewStyle">@style/Card</item>
     </style>
@@ -42,7 +72,8 @@
 
     <style name="SettingSwitch">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
         <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
     </style>
 

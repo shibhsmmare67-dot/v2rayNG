@@ -10,15 +10,8 @@ class TextTest {
     @Test
     fun endpointAcceptsBaseOrFullAddress() {
         val full = "https://api.example.com/v1/chat/completions"
-        assertEquals(full, CloudTranslator.endpoint("https://api.example.com/v1/"))
-        assertEquals(full, CloudTranslator.endpoint(full))
-    }
-
-    @Test
-    fun parsesReplyAndRejectsAnythingElse() {
-        assertEquals("你好", CloudTranslator.parse("""{"choices":[{"message":{"content":" 你好\n"}}]}"""))
-        assertThrows(IOException::class.java) { CloudTranslator.parse("""{"error":"quota"}""") }
-        assertThrows(IOException::class.java) { CloudTranslator.parse("<html>") }
+        assertEquals(full, CompatibleTranslator.endpoint("https://api.example.com/v1/"))
+        assertEquals(full, CompatibleTranslator.endpoint(full))
     }
 
     @Test

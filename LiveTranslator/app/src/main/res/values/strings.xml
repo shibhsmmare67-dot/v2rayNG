@@ -35,8 +35,6 @@
 
     <string name="save_history">保存翻译记录</string>
     <string name="text_size">字幕大小</string>
-    <string name="cloud">在线翻译（更准确，可选）</string>
-    <string name="cloud_hint">填写兼容 OpenAI 接口的翻译服务。识别出的文字会发送给该服务，费用由服务商收取；连接失败时自动改用离线翻译。</string>
     <string name="cloud_url">接口地址，例如 https://…/v1</string>
     <string name="cloud_url_https">地址必须以 https:// 开头</string>
     <string name="cloud_key">API 密钥</string>
@@ -61,7 +59,6 @@
     <string name="status_mic_silent">麦克风没有声音</string>
     <string name="status_input_lost">收音已中断，点继续按钮恢复</string>
     <string name="status_failed">语音识别启动失败，请重启应用</string>
-    <string name="status_translate_failed">翻译失败，请检查翻译模型或网络</string>
 
     <string name="channel_name">实时翻译</string>
     <string name="notification_title">正在实时翻译</string>
@@ -89,14 +86,11 @@
     <string name="state_running">正在翻译</string>
     <string name="section_engine">翻译方式</string>
     <string name="engine_offline">离线翻译</string>
-    <string name="engine_online">在线翻译</string>
     <string name="section_overlay">悬浮窗</string>
     <string name="section_captions">字幕</string>
-    <string name="section_online">在线翻译</string>
     <string name="overlay_width">宽度</string>
     <string name="overlay_height">高度</string>
     <string name="overlay_opacity">背景不透明度</string>
-    <string name="overlay_hint">调整会立即生效。也可以直接拖动悬浮窗右下角改变大小，点一下字幕可隐藏按钮。</string>
     <string name="overlay_reset">恢复默认</string>
     <string name="value_dp">%1$d dp</string>
     <string name="value_sp">%1$d sp</string>
@@ -107,8 +101,64 @@
     <string name="action_text_smaller">缩小字幕</string>
     <string name="action_text_larger">放大字幕</string>
     <string name="action_resize">调整悬浮窗大小</string>
-    <string name="captions">字幕，点按可显示或隐藏按钮</string>
-    <string name="preview_original">잠시 스쳐가는 찰나에</string>
-    <string name="preview_translation">在短暂擦身而过的那一刻。</string>
     <string name="stop_to_download">请先停止翻译，再切换到该语言并下载模型</string>
+
+    <string name="section_appearance">外观</string>
+    <string name="theme_white">白色</string>
+    <string name="theme_black">黑色</string>
+
+    <string name="captions">字幕，可上下滑动查看之前的内容，点按显示或隐藏按钮</string>
+    <string name="overlay_hint">窗口越大，能看到的翻译越多；在字幕上滑动可翻看前面的内容。拖右下角可改大小，拖顶部可移动。</string>
+    <string name="action_latest">↓ 回到最新</string>
+    <string name="action_menu">功能菜单</string>
+    <string name="menu_language">语言</string>
+    <string name="menu_source">声音</string>
+    <string name="menu_display">显示</string>
+    <string name="menu_text_size">字号 %1$d</string>
+    <string name="menu_app">打开应用</string>
+    <string name="menu_on">开</string>
+    <string name="menu_off">关</string>
+
+    <string name="status_translate_failed">翻译失败，请下载翻译模型或检查网络</string>
+    <string name="section_online">AI 翻译</string>
+    <string name="cloud">使用 AI 翻译</string>
+    <string name="cloud_hint">联系前文翻译，比离线翻译通顺得多。识别出的文字会发送给所选服务，费用由服务商向你收取；连接失败时自动改用离线翻译。</string>
+    <string name="provider_claude">Claude</string>
+    <string name="provider_other">其他服务</string>
+    <string name="other_hint">填写任何兼容 OpenAI 接口的服务。</string>
+    <string name="claude_hint">在 platform.claude.com 注册、充值并创建 API 密钥，粘贴到下面。它与 Claude 会员订阅分开计费。</string>
+    <string name="claude_opus">Opus 5.6 · 能力最强，较贵\n连续说话每小时约 $5～10</string>
+    <string name="claude_sonnet">Sonnet 5.6 · 均衡\n连续说话每小时约 $2.5～5</string>
+    <string name="claude_haiku">Haiku 5.5 · 最便宜，适合长时间看直播\n连续说话每小时约 $0.12</string>
+    <string name="live_drafts">边说边译（字幕更快，用量约多一倍）</string>
+    <string name="usage">已用 %1$,d 输入 + %2$,d 输出 token，约 $%3$.2f</string>
+    <string name="usage_reset">清零</string>
+    <string name="online_test">测试翻译</string>
+    <string name="online_testing">正在测试…</string>
+    <string name="online_test_result">连接正常，用时 %1$.1f 秒\n%2$s\n→ %3$s</string>
+    <string name="online_incomplete">请先填写完整</string>
+    <string name="online_problem_key">AI 翻译的密钥无效或无权使用，已改用离线翻译</string>
+    <string name="online_problem_credit">AI 翻译账户余额不足，已改用离线翻译</string>
+    <string name="online_problem_busy">AI 翻译繁忙或超出限额，已改用离线翻译</string>
+    <string name="online_problem_model">AI 翻译的模型名称或地址不对，已改用离线翻译</string>
+    <string name="online_problem_refused">AI 拒绝翻译上一句，已改用离线翻译</string>
+    <string name="online_problem_network">连不上 AI 翻译服务，已改用离线翻译</string>
+    <string name="online_problem_service">AI 翻译服务出错，已改用离线翻译</string>
+
+    <string-array name="preview_original">
+        <item>오늘 와 주셔서 감사합니다</item>
+        <item>이 노래는 제가 직접 썼어요</item>
+        <item>조금 긴장되네요</item>
+        <item>끝까지 함께해 주세요</item>
+        <item>그럼 시작할게요</item>
+        <item>잠시 스쳐가는 찰나에</item>
+    </string-array>
+    <string-array name="preview_translation">
+        <item>谢谢大家今天能来。</item>
+        <item>这首歌是我自己写的。</item>
+        <item>有点紧张呢。</item>
+        <item>请陪我到最后哦。</item>
+        <item>那我们开始吧。</item>
+        <item>在短暂擦身而过的那一刻。</item>
+    </string-array>
 </resources>

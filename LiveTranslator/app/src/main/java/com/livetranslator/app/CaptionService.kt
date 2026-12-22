@@ -25,12 +25,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import java.io.File
 import java.util.Locale
-import java.util.TreeMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,13 +39,17 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** @property revision which version of the sentence this is, as numbered by [Transcript] */
+private class Heard(val caption: Caption, val revision: Int)
+
 /** Keeps listening, translating and showing captions while other apps are in front. */
 class CaptionService : Service(), CaptionOverlay.Actions {
     private val scope = MainScope()
     private val main = Handler(Looper.getMainLooper())
     private val offline = OfflineTranslator()
-    private val finals = Channel<Caption>(Channel.UNLIMITED)
-    private val partials = MutableStateFlow<Caption?>(null)
+    private val finals = Channel<Heard>(Channel.UNLIMITED)
+    private val partials = MutableStateFlow<Heard?>(null)
+    private val transcript = Transcript()
 
     private lateinit var settings: Settings
     private var overlay: CaptionOverlay? = null
@@ -56,10 +61,11 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private var workerState = WorkerState.LOADING
     private var inputLost = false
     private var translateFailed = false
-    private var latestSegment = 0L
-    private var lastFinal = 0L
-    private val recent = TreeMap<Long, String>()
+    private var onlineProblem: OnlineProblem? = null
     private var onlineRequests = 0
+    private var draft: Job? = null
+    private var lastDraft: Heard? = null
+    private var lastDraftAt = 0L
     private var settingsObserver: AutoCloseable? = null
     private var sessionId: Long? = null
     @Volatile private var paused = false
@@ -73,8 +79,13 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
         )
-        scope.launch { partials.filterNotNull().collect { translatePartial(it) } }
-        scope.launch { for (caption in finals) translateFinal(caption) }
+        scope.launch {
+            partials.filterNotNull().collect { heard ->
+                // A job of its own, so that a finished sentence can cancel its last draft.
+                draft = scope.launch { translatePartial(heard) }.also { it.join() }
+            }
+        }
+        scope.launch { for (heard in finals) translateFinal(heard) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -90,6 +101,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private fun onSettingsChanged() {
         overlay?.refreshSettings()
         worker?.setLanguage(settings.lang)
+        if (settings.onlineTranslator() == null) onlineProblem = null
+        showStatus()
         if (settings.speak && overlay != null) enableSpeech() else if (!settings.speak) speech?.stop()
     }
 
@@ -107,7 +120,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             closeInput()
             projection = consent?.let(::openProjection)
             settings.useMicrophone = projection == null
-            if (overlay == null) overlay = CaptionOverlay(this, settings, this)
+            if (overlay == null) overlay = CaptionOverlay(this, settings, transcript, this)
             ensureWorker()
             input = AudioInput(projection, ::onAudio) { main.post(::onInputLost) }
         } catch (e: Exception) {
@@ -200,83 +213,92 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             workerState == WorkerState.SILENT ->
                 captions.setStatus(if (settings.useMicrophone) R.string.status_mic_silent else R.string.status_silent, false)
             translateFailed -> captions.setStatus(R.string.status_translate_failed, false)
+            onlineProblem != null -> onlineProblem?.let { captions.setStatus(it.text, false) }
             else -> captions.setStatus(null, true)
         }
     }
 
     private fun onCaption(caption: Caption) {
-        val overlay = overlay ?: return
         if (paused) return
-        if (caption.segment != latestSegment) {
-            // The finished sentence stays readable above the new one.
-            latestSegment = caption.segment
-            overlay.captions.showPrevious(previousText())
-            overlay.captions.showTranslation("")
-        }
-        overlay.captions.showOriginal(caption.text)
-        if (caption.isFinal) finals.trySend(caption) else partials.value = caption
-    }
-
-    /** Partial captions always use the on-device translator, which is fast and free. */
-    private suspend fun translatePartial(caption: Caption) {
-        val text = translateOffline(caption) ?: return
-        // The sentence may have been completed or replaced while it was being translated.
-        if (partials.value == caption && caption.segment == latestSegment && caption.segment > lastFinal) {
-            overlay?.captions?.showTranslation(text)
+        val revision = transcript.hear(caption.segment, caption.text, caption.isFinal) ?: return
+        val heard = Heard(caption, revision)
+        if (caption.isFinal) {
+            draft?.cancel()
+            finals.trySend(heard)
+        } else {
+            partials.value = heard
         }
     }
 
-    /** Shows the fast on-device translation at once; a better online one replaces it later. */
-    private suspend fun translateFinal(caption: Caption) {
-        lastFinal = caption.segment
+    /** Translates a sentence that is still being spoken. */
+    private suspend fun translatePartial(first: Heard) {
+        val online = settings.onlineTranslator()
+        if (online == null) {
+            val text = translateOffline(first.caption) ?: return
+            transcript.translate(first.caption.segment, first.revision, text)
+            return
+        }
+        if (!settings.liveDrafts) return
+        // Every draft costs money, so wait until there is something new to say.
+        delay(lastDraftAt + DRAFT_INTERVAL - SystemClock.elapsedRealtime())
+        val heard = partials.value ?: return
+        val caption = heard.caption
+        if (heard === lastDraft || transcript.isFinal(caption.segment) || caption.text.length < MIN_DRAFT) return
+        if (caption.lang !in OfflineTranslator.SUPPORTED) {
+            transcript.translate(caption.segment, heard.revision, caption.text)
+            return
+        }
+        lastDraft = heard
+        lastDraftAt = SystemClock.elapsedRealtime()
+        translateOnline(online, heard)
+    }
+
+    private suspend fun translateFinal(heard: Heard) {
         val time = System.currentTimeMillis()
-        val context = recent.values.toList()
-        val quick = translateOffline(caption)
-        if (quick != null) showFinal(caption.segment, quick)
-        val online = settings.cloudConfigured && caption.lang in OfflineTranslator.SUPPORTED &&
-            onlineRequests < MAX_ONLINE_REQUESTS
-        if (!online) {
-            finishFinal(caption, time, quick)
+        val online = settings.onlineTranslator()
+        if (online == null || heard.caption.lang !in OfflineTranslator.SUPPORTED || onlineRequests >= MAX_ONLINE_REQUESTS) {
+            finishFinal(heard, time, translateOffline(heard.caption))
             return
         }
         // Not awaited: a slow service must not hold up the next sentence.
         onlineRequests++
         scope.launch {
-            val better = try {
-                translateOnline(caption, context)
+            val text = try {
+                translateOnline(online, heard)
             } finally {
                 onlineRequests--
             }
-            if (better != null) showFinal(caption.segment, better)
-            finishFinal(caption, time, better ?: quick)
+            finishFinal(heard, time, text ?: translateOffline(heard.caption))
         }
     }
 
-    private fun showFinal(segment: Long, text: String) {
-        recent[segment] = text
-        while (recent.size > CONTEXT_LINES) recent.remove(recent.firstKey())
-        val captions = overlay?.captions ?: return
-        if (segment == latestSegment) captions.showTranslation(text)
-        captions.showPrevious(previousText())
-    }
-
-    /** The newest finished sentence before the one on screen. */
-    private fun previousText(): String = recent.headMap(latestSegment).let { if (it.isEmpty()) "" else it.getValue(it.lastKey()) }
-
-    private suspend fun finishFinal(caption: Caption, time: Long, text: String?) {
+    private suspend fun finishFinal(heard: Heard, time: Long, text: String?) {
         translateFailed = text == null
         showStatus()
-        if (text != null) speak(text)
-        if (settings.saveHistory) save(CaptionRecord(time, caption.text, text.orEmpty()))
+        if (text != null) {
+            transcript.translate(heard.caption.segment, heard.revision, text)
+            speak(text)
+        }
+        if (settings.saveHistory) save(CaptionRecord(time, heard.caption.text, text.orEmpty()))
     }
 
-    private suspend fun translateOnline(caption: Caption, context: List<String>): String? = try {
-        CloudTranslator(settings.cloudUrl, settings.cloudKey, settings.cloudModel).translate(caption.text, context)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Log.w("Online translation failed, using on-device translation", e)
-        null
+    /** Shows the translation while it arrives. Returns null when the service failed. */
+    private suspend fun translateOnline(online: OnlineTranslator, heard: Heard): String? {
+        val segment = heard.caption.segment
+        return try {
+            val text = online.translate(heard.caption.text, transcript.before(segment, CONTEXT_LINES)) { soFar ->
+                main.post { transcript.progress(segment, heard.revision, soFar) }
+            }
+            transcript.translate(segment, heard.revision, text)
+            onlineProblem = null
+            text
+        } catch (e: OnlineException) {
+            Log.w("Online translation failed: ${e.problem}", e)
+            onlineProblem = e.problem
+            null
+        } finally {
+            showStatus()
+        }
     }
 
     private suspend fun translateOffline(caption: Caption): String? = try {
@@ -375,6 +397,10 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
     }
 
+    override fun onOpenAppClick() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     override fun onCloseClick() = stopSelf()
 
     override fun onDestroy() {
@@ -411,7 +437,9 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         private const val CHANNEL = "captions"
         private const val NOTIFICATION = 1
         private const val CONTEXT_LINES = 4
-        private const val MAX_ONLINE_REQUESTS = 3
+        private const val MAX_ONLINE_REQUESTS = 4
+        private const val DRAFT_INTERVAL = 1_500L
+        private const val MIN_DRAFT = 4
         private const val ACTION_START = "start"
         private const val ACTION_PAUSE = "pause"
         private const val ACTION_STOP = "stop"

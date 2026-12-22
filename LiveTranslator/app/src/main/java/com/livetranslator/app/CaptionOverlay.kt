@@ -3,6 +3,7 @@ package com.livetranslator.app
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -24,6 +25,7 @@ import kotlin.math.roundToInt
 class CaptionOverlay(
     context: Context,
     private val settings: Settings,
+    transcript: Transcript,
     private val actions: Actions,
 ) {
     interface Actions {
@@ -31,6 +33,7 @@ class CaptionOverlay(
         fun onSourceClick()
         fun onSpeakClick()
         fun onPauseClick()
+        fun onOpenAppClick()
         fun onCloseClick()
     }
 
@@ -44,33 +47,32 @@ class CaptionOverlay(
     private var width = 0
     private var height = 0
 
-    val captions = CaptionPanel(views, settings)
+    private var paused = false
+    private val menu = CaptionMenu(context, settings, actions) { setMinimized(!minimized) }
+
+    val captions = CaptionPanel(views, settings, transcript)
 
     init {
-        views.language.setOnClickListener { actions.onLanguageClick() }
-        views.source.setOnClickListener { actions.onSourceClick() }
-        views.speak.setOnClickListener { actions.onSpeakClick() }
+        views.menu.setOnClickListener { toggleMenu() }
         views.pause.setOnClickListener { actions.onPauseClick() }
         views.close.setOnClickListener { actions.onCloseClick() }
-        views.bilingual.setOnClickListener { settings.bilingual = !settings.bilingual }
-        views.textSmaller.setOnClickListener { changeTextSize(-2) }
-        views.textLarger.setOnClickListener { changeTextSize(2) }
         views.minimize.setOnClickListener { setMinimized(true) }
 
         val move = { startX: Int, startY: Int, dx: Int, dy: Int ->
             x = startX + dx
             y = startY + dy
         }
-        makeDraggable(views.scroll, { x to y }, move) { views.toolbar.isVisible = !views.toolbar.isVisible }
+        captions.onTap = { views.toolbar.isVisible = !views.toolbar.isVisible }
+        makeDraggable(views.toolbar, { x to y }, move, onTap = null)
         makeDraggable(views.panel, { x to y }, move, onTap = null)
-        makeDraggable(views.bubble, { x to y }, move) { setMinimized(false) }
+        makeDraggable(views.bubble, { x to y }, move) { toggleMenu() }
         val resize = { startWidth: Int, startHeight: Int, dx: Int, dy: Int ->
             width = startWidth + dx
             height = startHeight + dy
         }
         makeDraggable(views.resize, { width to height }, resize, onTap = null)
 
-        views.bubble.setColorFilter(context.getColor(R.color.glass_accent))
+        views.bubble.setColorFilter(context.getColor(R.color.glass_text))
         dialog.setContentView(views.root)
         dialog.setCanceledOnTouchOutside(false)
         window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
@@ -86,6 +88,7 @@ class CaptionOverlay(
         x = settings.overlayX
         y = settings.overlayY
         captions.refreshSettings()
+        menu.refresh(minimized, paused)
         val radius = (if (minimized) 26 else 24) * density
         window.setBackgroundDrawable(Glass.background(settings.overlayOpacity, radius, density))
         // Phones that cannot blur simply ignore this and show plain translucent white.
@@ -94,19 +97,27 @@ class CaptionOverlay(
     }
 
     /** Call when the screen was rotated or resized. */
-    fun onScreenChanged() = applyBounds()
+    fun onScreenChanged() {
+        menu.close()
+        applyBounds()
+    }
 
     fun setPaused(paused: Boolean) {
+        this.paused = paused
+        menu.refresh(minimized, paused)
         views.pause.setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
         views.pause.contentDescription =
             views.root.context.getString(if (paused) R.string.action_resume else R.string.action_pause)
     }
 
-    fun remove() = dialog.dismiss()
-
-    private fun changeTextSize(change: Int) {
-        settings.textSize = (settings.textSize + change).coerceIn(Settings.MIN_TEXT, Settings.MAX_TEXT)
+    fun remove() {
+        menu.close()
+        dialog.dismiss()
     }
+
+    private fun toggleMenu() = menu.toggle(
+        Rect(x, y, x + window.attributes.width, y + window.attributes.height), minimized, paused,
+    )
 
     private fun setMinimized(value: Boolean) {
         minimized = value
@@ -120,7 +131,9 @@ class CaptionOverlay(
     private fun applyBounds() {
         val screen = views.root.context.resources.displayMetrics
         width = width.coerceIn(px(Settings.MIN_WIDTH), maxOf(px(Settings.MIN_WIDTH), screen.widthPixels))
-        height = height.coerceIn(px(Settings.MIN_HEIGHT), maxOf(px(Settings.MIN_HEIGHT), screen.heightPixels * 2 / 3))
+        height = height.coerceIn(px(Settings.MIN_HEIGHT), maxOf(px(Settings.MIN_HEIGHT), screen.heightPixels * 9 / 10))
+        // A narrow bar keeps the menu, which also offers this.
+        views.pause.isVisible = width >= px(NARROW)
         val shownWidth = if (minimized) px(BUBBLE) else width
         val shownHeight = if (minimized) px(BUBBLE) else height
         x = x.coerceIn(0, maxOf(0, screen.widthPixels - shownWidth))
@@ -164,7 +177,10 @@ class CaptionOverlay(
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (abs(dx) > slop || abs(dy) > slop) dragging = true
+                    if (abs(dx) > slop || abs(dy) > slop) {
+                        if (!dragging) menu.close()
+                        dragging = true
+                    }
                     if (dragging) {
                         onDrag(from.first, from.second, dx.roundToInt(), dy.roundToInt())
                         applyBounds()
@@ -181,6 +197,7 @@ class CaptionOverlay(
 
     private companion object {
         const val BLUR = 22
+        const val NARROW = 230
         const val BUBBLE = 52
     }
 }

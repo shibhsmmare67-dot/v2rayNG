@@ -2,12 +2,22 @@
 <resources>
     <color name="ic_launcher_background">#2557D6</color>
     <!-- The glass is white in light and dark mode alike, so its text is always dark. -->
+    <color name="white">#FFFFFF</color>
     <color name="glass_text">#0B1220</color>
     <color name="glass_text_secondary">#333B4A</color>
     <color name="glass_text_dim">#4A5364</color>
-    <color name="glass_accent">#0A5BD8</color>
     <color name="glass_problem">#B93A08</color>
     <color name="glass_button">#73FFFFFF</color>
     <color name="glass_rim">#B3FFFFFF</color>
     <color name="glass_ripple">#260B1220</color>
+
+    <!-- The app itself has no hues: black on white, or the reverse in values-night. -->
+    <color name="background">#FFFFFF</color>
+    <color name="card">#F3F3F4</color>
+    <color name="card_high">#EBEBEC</color>
+    <color name="selected">#E2E2E4</color>
+    <color name="ink">#111111</color>
+    <color name="ink_soft">#5C5C61</color>
+    <color name="line">#D4D4D7</color>
+    <color name="on_ink">#FFFFFF</color>
 </resources>

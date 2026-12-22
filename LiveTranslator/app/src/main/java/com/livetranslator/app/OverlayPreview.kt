@@ -11,15 +11,20 @@ import kotlin.math.roundToInt
 /** Shows inside the app how the floating window will look with the current settings. */
 class OverlayPreview(private val container: FrameLayout, private val settings: Settings) {
     private val views = OverlayBinding.inflate(LayoutInflater.from(container.context), container, false)
-    private val panel = CaptionPanel(views, settings)
+    private val transcript = Transcript()
+    private val panel = CaptionPanel(views, settings, transcript)
 
     init {
         container.addView(views.root)
         container.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         views.resize.isVisible = false
         panel.setStatus(null, healthy = true)
-        panel.showOriginal(container.context.getString(R.string.preview_original))
-        panel.showTranslation(container.context.getString(R.string.preview_translation))
+        val original = container.resources.getStringArray(R.array.preview_original)
+        val translation = container.resources.getStringArray(R.array.preview_translation)
+        original.forEachIndexed { index, text ->
+            val revision = checkNotNull(transcript.hear(index.toLong(), text, isFinal = true))
+            transcript.translate(index.toLong(), revision, translation[index])
+        }
         container.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft) container.post { refresh() }
         }

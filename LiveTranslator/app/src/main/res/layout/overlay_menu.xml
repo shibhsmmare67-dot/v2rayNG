@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingVertical="8dp">
+
+        <include
+            android:id="@+id/window"
+            layout="@layout/menu_row" />
+
+        <include
+            android:id="@+id/pause"
+            layout="@layout/menu_row" />
+
+        <include
+            android:id="@+id/language"
+            layout="@layout/menu_row" />
+
+        <include
+            android:id="@+id/source"
+            layout="@layout/menu_row" />
+
+        <include
+            android:id="@+id/bilingual"
+            layout="@layout/menu_row" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:gravity="center_vertical"
+            android:paddingStart="46dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/text_size"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:textColor="@color/glass_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/text_smaller"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_text_smaller"
+                android:gravity="center"
+                android:text="@string/text_smaller"
+                android:textColor="@color/glass_text"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/text_larger"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_text_larger"
+                android:gravity="center"
+                android:text="@string/text_larger"
+                android:textColor="@color/glass_text"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <include
+            android:id="@+id/speak"
+            layout="@layout/menu_row" />
+
+        <include
+            android:id="@+id/app"
+            layout="@layout/menu_row" />
+
+        <include
+            android:id="@+id/stop"
+            layout="@layout/menu_row" />
+    </LinearLayout>
+</ScrollView>

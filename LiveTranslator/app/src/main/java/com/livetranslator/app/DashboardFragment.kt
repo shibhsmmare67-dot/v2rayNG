@@ -63,7 +63,13 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
                         preview.refresh()
                         views.language.value.setText(settings.lang.label)
                         views.source.value.setText(if (settings.useMicrophone) R.string.source_mic else R.string.source_internal)
-                        views.engine.value.setText(if (settings.cloudConfigured) R.string.engine_online else R.string.engine_offline)
+                        views.engine.value.setText(
+                            when {
+                                !settings.cloudConfigured -> R.string.engine_offline
+                                settings.useClaude -> R.string.provider_claude
+                                else -> R.string.section_online
+                            },
+                        )
                         showModels(views, settings, download)
                     }
                 } finally {
