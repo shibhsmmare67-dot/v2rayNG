@@ -9,6 +9,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -18,7 +20,7 @@ import org.junit.rules.TemporaryFolder
 class ModelStoreTest {
     @get:Rule val folder = TemporaryFolder()
     private lateinit var server: HttpServer
-    private val ranges = mutableListOf<String?>()
+    private val ranges = java.util.Collections.synchronizedList(mutableListOf<String?>())
     private val model = AppModel.THAI
     private val tokens = model.files.first()
 
@@ -33,13 +35,16 @@ class ModelStoreTest {
             exchange.sendResponseHeaders(if (range == null) 200 else 206, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
+        server.executor = java.util.concurrent.Executors.newCachedThreadPool()
         server.start()
     }
 
     @After
     fun stop() = server.stop(0)
 
-    private fun store() = ModelStore(folder.root, listOf("http://127.0.0.1:${server.address.port}"))
+    private val address get() = "http://127.0.0.1:${server.address.port}"
+
+    private fun store() = ModelStore(folder.root) { _, _ -> listOf(address) }
 
     @Test
     fun corruptedDownloadIsRejectedAndRemoved() {
@@ -56,5 +61,66 @@ class ModelStoreTest {
         File(store.directory(model), tokens.name + ".part").writeBytes(ByteArray(1000))
         assertThrows(IOException::class.java) { runBlocking { store.download(model) {} } }
         assertEquals(listOf<String?>("bytes=1000-"), ranges)
+    }
+
+    @Test
+    fun aSilentSourceIsLeftForTheNextOne() {
+        java.net.ServerSocket(0).use { silent ->
+            val store = ModelStore(folder.root, stallMillis = 300) { _, _ -> listOf("http://127.0.0.1:${silent.localPort}", address) }
+            assertThrows(IOException::class.java) { runBlocking { store.download(model) {} } }
+            assertEquals("the second source was not asked", 1, ranges.size)
+        }
+    }
+
+    @Test
+    fun aTricklingSourceIsLeftForTheNextOne() {
+        server.createContext("/slow") { exchange ->
+            exchange.sendResponseHeaders(200, tokens.bytes)
+            try {
+                repeat(100) {
+                    exchange.responseBody.write(1)
+                    exchange.responseBody.flush()
+                    Thread.sleep(50)
+                }
+            } catch (_: IOException) {
+                // The store gave up, as it should.
+            }
+            exchange.close()
+        }
+        val store = ModelStore(folder.root, stallMillis = 300) { _, _ -> listOf("$address/slow", address) }
+        assertThrows(IOException::class.java) { runBlocking { store.download(model) {} } }
+        assertEquals("the second source continues", 1, ranges.size)
+        assertFalse(ranges.single() == null)
+    }
+
+    @Test
+    fun aRestDeclaredAsWholeIsAppended() {
+        server.createContext("/odd") { exchange ->
+            exchange.responseHeaders.add("Content-Range", "bytes 1000-${tokens.bytes - 1}/${tokens.bytes}")
+            exchange.sendResponseHeaders(200, tokens.bytes - 1000)
+            exchange.responseBody.use { it.write(ByteArray(tokens.bytes.toInt() - 1000)) }
+        }
+        val store = ModelStore(folder.root) { _, _ -> listOf("$address/odd") }
+        store.directory(model).mkdirs()
+        File(store.directory(model), tokens.name + ".part").writeBytes(ByteArray(1000))
+        val failure = assertThrows(IOException::class.java) { runBlocking { store.download(model) {} } }
+        assertTrue(failure.message, failure.message!!.startsWith("Checksum"))
+    }
+
+    /** Needs the internet: DOWNLOAD_TEST=1. */
+    @Test
+    fun everyModelIsOnModelScope() {
+        assumeTrue(System.getenv("DOWNLOAD_TEST") != null)
+        val store = ModelStore(folder.root) { model, file -> ModelStore.publicSources(model, file).filter { "modelscope" in it } }
+        runBlocking { store.download(AppModel.KOREAN) {} }
+        assertTrue(store.isReady(AppModel.KOREAN))
+        for (model in AppModel.entries) for (file in model.files) {
+            for (source in ModelStore.publicSources(model, file).filter { "modelscope" in it }) {
+                val connection = java.net.URL(source).openConnection() as java.net.HttpURLConnection
+                connection.setRequestProperty("Range", "bytes=10-19")
+                assertTrue(source, connection.getHeaderField("Content-Range").endsWith("/${file.bytes}"))
+                connection.disconnect()
+            }
+        }
     }
 }

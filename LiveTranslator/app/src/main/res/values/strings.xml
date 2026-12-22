@@ -30,7 +30,7 @@
     <string name="models_downloading_speech">正在下载语音模型 %1$d%%（共 %2$d MB）</string>
     <string name="models_downloading_translation">正在从 Google 下载翻译模型…</string>
     <string name="models_failed_speech">语音模型下载失败。请检查网络后重试，会从中断处继续</string>
-    <string name="models_failed_translation">翻译模型下载失败。它由 Google 提供，请确认能访问 Google 后重试，或改用在线翻译</string>
+    <string name="models_failed_translation">翻译模型下载失败。它由 Google 提供，中国大陆可能连不上。请在“设置 → 离线翻译”选“高质量”（国内可下载），或改用在线 AI 翻译</string>
     <string name="models_missing_large">可以开始使用。再下载高质量翻译模型（约 %1$d MB），译文会通顺得多，建议连接 Wi-Fi</string>
     <string name="models_missing_with_large">首次使用需要下载语音模型（约 %1$d MB）和高质量翻译模型（约 %2$d MB），建议连接 Wi-Fi</string>
     <string name="models_downloading_large">正在下载高质量翻译模型 %1$d%%（共 %2$d MB），请不要关闭应用</string>

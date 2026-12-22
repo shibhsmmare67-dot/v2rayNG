@@ -18,7 +18,7 @@
 - 语音识别在手机上完成：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，韩语和泰语用 Zipformer，英语、日语和自动识别用 SenseVoice。
 - 翻译默认在手机上完成。内存 8 GB 以上的手机默认用腾讯 [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF)（Apache-2.0），由 [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT）运行，会联系前几句，只计算新增的内容，手机发热时暂停“边说边译”；其余手机默认用 Google ML Kit，质量有限。可在“设置 → 离线翻译”切换。大模型未就绪、出错或跟不上时改用 ML Kit（如已下载）。
 - 也可以用在线 AI：在“设置 → AI 翻译”选择服务、填写自己的 API 密钥、从列表选择模型，译文会联系前文、通顺得多。内置 Claude、Gemini、OpenAI、DeepSeek、通义千问、智谱、豆包、Kimi、硅基流动、OpenRouter 和 Grok；中转站、其他服务以及家里电脑上的 Ollama、LM Studio 选“自定义 / 中转站”，只填网址，接口格式（OpenAI、OpenAI Responses、Claude、Gemini）会自动识别。识别出的文字会发送给该服务并由其收费，失败时自动改用离线翻译。
-- 模型从 Hugging Face 下载，失败时改用 hf-mirror.com，并核对 SHA-256。
+- 模型从魔搭（ModelScope）下载，中国大陆可直接使用；失败或太慢时改用 Hugging Face 和 hf-mirror.com。每个文件都核对 SHA-256，来源不同内容也完全相同。
 
 ## 构建
 

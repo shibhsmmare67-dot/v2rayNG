@@ -7,7 +7,9 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import java.io.IOException
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** On-device translation into Simplified Chinese. Use from the main thread. */
 class OfflineTranslator : AutoCloseable {
@@ -31,6 +33,7 @@ class OfflineTranslator : AutoCloseable {
     }
 
     companion object {
+        private const val DOWNLOAD_MILLIS = 180_000L
         val SUPPORTED = setOf("en", "ko", "ja", "th")
 
         // English is built into ML Kit and never needs a download.
@@ -45,7 +48,10 @@ class OfflineTranslator : AutoCloseable {
 
         suspend fun download(langs: Set<String>) {
             val manager = RemoteModelManager.getInstance()
-            models(langs).forEach { manager.download(it, DownloadConditions.Builder().build()).await() }
+            // Where Google is blocked, this would otherwise wait forever.
+            withTimeoutOrNull(DOWNLOAD_MILLIS) {
+                models(langs).forEach { manager.download(it, DownloadConditions.Builder().build()).await() }
+            } ?: throw IOException("Google does not answer")
         }
     }
 }
