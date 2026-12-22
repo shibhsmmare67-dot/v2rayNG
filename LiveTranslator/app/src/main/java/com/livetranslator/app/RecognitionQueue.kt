@@ -41,7 +41,7 @@ class RecognitionQueue(private val nanoTime: () -> Long = System::nanoTime) {
         busySince = null
         // Resting between partials keeps the phone cool without delaying finished sentences.
         val now = nanoTime()
-        restUntil = now + (now - since) / 5
+        restUntil = now + (now - since).coerceAtLeast(MIN_REST)
     }
 
     fun clear() = synchronized(lock) {
@@ -51,5 +51,6 @@ class RecognitionQueue(private val nanoTime: () -> Long = System::nanoTime) {
 
     private companion object {
         const val MAX_FINALS = 3
+        const val MIN_REST = 300_000_000L
     }
 }

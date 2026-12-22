@@ -90,7 +90,8 @@ class SpeechWorker(
     private fun recogniseIn(lang: SourceLang) {
         loaded = false
         report()
-        val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        // More threads only compete with the translation model and the livestream.
+        val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
         SpeechEngine(lang, store.directory(lang.speechModel), threads).use { engine ->
             // Sentences heard while loading are old by now.
             utterances.clear()

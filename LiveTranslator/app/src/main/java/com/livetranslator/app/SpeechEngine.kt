@@ -21,7 +21,7 @@ class SpeechEngine(
     fun recognize(samples: FloatArray): Recognized {
         val stream = recognizer.createStream()
         try {
-            stream.acceptWaveform(if (lang == SourceLang.THAI) samples else withFaintNoise(samples), SpeechSegmenter.SAMPLE_RATE)
+            stream.acceptWaveform(if (lang.senseVoiceCode == null) samples else withFaintNoise(samples), SpeechSegmenter.SAMPLE_RATE)
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
             // SenseVoice reports the language as "<|ko|>".
@@ -52,13 +52,10 @@ class SpeechEngine(
 
     private fun modelConfig(dir: File, threads: Int): OfflineModelConfig {
         fun path(name: String) = File(dir, name).path
-        return if (lang.speechModel == AppModel.THAI) {
+        return if (lang.senseVoiceCode == null) {
+            fun part(name: String) = path(lang.speechModel.files.single { it.name.startsWith(name) }.name)
             OfflineModelConfig(
-                transducer = OfflineTransducerModelConfig(
-                    encoder = path("encoder-epoch-12-avg-5.int8.onnx"),
-                    decoder = path("decoder-epoch-12-avg-5.int8.onnx"),
-                    joiner = path("joiner-epoch-12-avg-5.int8.onnx"),
-                ),
+                transducer = OfflineTransducerModelConfig(encoder = part("encoder"), decoder = part("decoder"), joiner = part("joiner")),
                 tokens = path("tokens.txt"),
                 modelType = "transducer",
                 numThreads = threads,

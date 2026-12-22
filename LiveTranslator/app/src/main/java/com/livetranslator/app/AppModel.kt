@@ -2,12 +2,22 @@ package com.livetranslator.app
 
 /** Models downloaded on first use. Hashes are pinned, so any mirror can serve them. */
 enum class AppModel(val repository: String, val files: List<ModelFile>) {
-    /** English, Korean and Japanese. */
+    /** English and Japanese, and Korean when the language has to be detected. */
     SENSE_VOICE(
         "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
         listOf(
             ModelFile("tokens.txt", 315_894, "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"),
             ModelFile("model.int8.onnx", 239_233_841, "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"),
+        ),
+    ),
+    /** Trained on everyday conversations: far fewer mistakes than SenseVoice, in half the time. */
+    KOREAN(
+        "k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24",
+        listOf(
+            ModelFile("tokens.txt", 60_246, "016bdf0965029263b7ad01b742366ee542ef0bef38261510e8176ff6f2e9e668"),
+            ModelFile("decoder-epoch-99-avg-1.int8.onnx", 2_844_692, "2cc8c04ea080a657c18ebc59702e6b049cef08163eba5d68ac5bf707925cb0fb"),
+            ModelFile("joiner-epoch-99-avg-1.int8.onnx", 2_581_421, "eb654db1ea2cc9d63474855f65958b6059084692a9f2eb4f3812aceb1e416a20"),
+            ModelFile("encoder-epoch-99-avg-1.int8.onnx", 70_784_728, "8b196d723421a0513c98ec25da2c43420c029e817f5e4a90b29ff80291c0af2b"),
         ),
     ),
     THAI(

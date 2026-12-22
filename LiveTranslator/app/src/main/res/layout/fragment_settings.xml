@@ -168,6 +168,11 @@
                         android:text="@string/offline_hint"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/local_drafts"
+                        style="@style/SettingSwitch"
+                        android:text="@string/local_drafts" />
+
                     <Button
                         android:id="@+id/delete_large"
                         style="@style/Widget.Material3.Button.TextButton"

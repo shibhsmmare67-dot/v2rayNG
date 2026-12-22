@@ -22,11 +22,15 @@ struct Engine {
     llama_context *context = nullptr;
     llama_sampler *sampler = nullptr;
     std::vector<llama_token> cached;  // What the context remembers, to reuse a common beginning.
+    int firstResult = 0;  // Where the wanted results of the last batch begin.
+    ggml_threadpool_t pool = nullptr;
+    void (*freePool)(ggml_threadpool_t) = nullptr;
     std::atomic<bool> cancelled{false};
 
     ~Engine() {
         if (sampler) llama_sampler_free(sampler);
         if (context) llama_free(context);
+        if (pool) freePool(pool);
         if (model) llama_model_free(model);
     }
 };
@@ -86,19 +90,65 @@ size_t completeLength(const std::string &text) {
     return text.size() - (start - 1) >= length ? text.size() : start - 1;
 }
 
-bool decode(Engine &engine, std::vector<llama_token> tokens) {
-    for (size_t from = 0; from < tokens.size(); from += kBatch) {
-        const int count = static_cast<int>(std::min<size_t>(kBatch, tokens.size() - from));
-        if (llama_decode(engine.context, llama_batch_get_one(tokens.data() + from, count)) != 0) return false;
-        engine.cached.insert(engine.cached.end(), tokens.begin() + from, tokens.begin() + from + count);
+// Computes the tokens and keeps the results from [wanted] on, for llama_sampler_sample.
+bool decode(Engine &engine, const std::vector<llama_token> &tokens, size_t wanted) {
+    size_t from = 0;
+    while (from < tokens.size()) {
+        // All wanted results must come from one batch, because the next one replaces them.
+        size_t end = std::min(from + kBatch, tokens.size());
+        if (end < tokens.size() && end > wanted) end = std::max(wanted, from + 1);
+        llama_batch batch = llama_batch_init(static_cast<int>(end - from), 0, 1);
+        for (size_t i = from; i < end; i++) {
+            const int at = batch.n_tokens++;
+            batch.token[at] = tokens[i];
+            batch.pos[at] = static_cast<llama_pos>(engine.cached.size() + at);
+            batch.n_seq_id[at] = 1;
+            batch.seq_id[at][0] = 0;
+            batch.logits[at] = i >= wanted;
+        }
+        const bool ok = llama_decode(engine.context, batch) == 0;
+        llama_batch_free(batch);
+        if (!ok) return false;
+        engine.cached.insert(engine.cached.end(), tokens.begin() + static_cast<long>(from), tokens.begin() + static_cast<long>(end));
+        engine.firstResult = static_cast<int>(wanted > from ? wanted - from : 0);
+        from = end;
     }
     return true;
+}
+
+bool forgetFrom(Engine &engine, size_t length) {
+    if (engine.cached.size() == length) return true;
+    if (!llama_memory_seq_rm(llama_get_memory(engine.context), 0, static_cast<llama_pos>(length), -1)) return false;
+    engine.cached.resize(length);
+    return true;
+}
+
+void forgetAll(Engine &engine) {
+    llama_memory_clear(llama_get_memory(engine.context), true);
+    engine.cached.clear();
+}
+
+// Keeps the calculation on the given cores: one slow core would hold up all the others.
+void useCores(Engine &engine, const std::vector<int> &cores, int threads) {
+    ggml_backend_reg_t cpu = ggml_backend_dev_backend_reg(ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU));
+    const auto create = reinterpret_cast<ggml_threadpool_t (*)(ggml_threadpool_params *)>(
+        ggml_backend_reg_get_proc_address(cpu, "ggml_threadpool_new"));
+    engine.freePool = reinterpret_cast<void (*)(ggml_threadpool_t)>(
+        ggml_backend_reg_get_proc_address(cpu, "ggml_threadpool_free"));
+    if (!create || !engine.freePool) return;
+    ggml_threadpool_params params = ggml_threadpool_params_default(threads);
+    for (const int core : cores) {
+        if (core >= 0 && core < GGML_MAX_N_THREADS) params.cpumask[core] = true;
+    }
+    params.poll = 0;  // Sleep between sentences instead of heating the phone.
+    engine.pool = create(&params);
+    if (engine.pool) llama_attach_threadpool(engine.context, engine.pool, nullptr);
 }
 
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_livetranslator_app_LocalModel_open(JNIEnv *env, jobject, jbyteArray path, jobjectArray libraries, jint threads) {
+Java_com_livetranslator_app_LocalModel_open(JNIEnv *env, jobject, jbyteArray path, jobjectArray libraries, jintArray cores, jint threads) {
     llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
     if (!loadProcessorSupport(env, libraries)) return 0;
     auto *engine = new Engine;
@@ -120,6 +170,9 @@ Java_com_livetranslator_app_LocalModel_open(JNIEnv *env, jobject, jbyteArray pat
         delete engine;
         return 0;
     }
+    std::vector<jint> coreList(env->GetArrayLength(cores));
+    env->GetIntArrayRegion(cores, 0, static_cast<jsize>(coreList.size()), coreList.data());
+    useCores(*engine, coreList, threads);
     engine->sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
     llama_sampler_chain_add(engine->sampler, llama_sampler_init_penalties(
         llama_vocab_n_tokens(llama_model_get_vocab(engine->model)), 64, 1.05f, 0, 0));
@@ -128,48 +181,71 @@ Java_com_livetranslator_app_LocalModel_open(JNIEnv *env, jobject, jbyteArray pat
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_livetranslator_app_LocalModel_run(JNIEnv *env, jobject self, jlong handle, jbyteArray prompt) {
+Java_com_livetranslator_app_LocalModel_run(JNIEnv *env, jobject self, jlong handle, jobjectArray turns, jbyteArray guess) {
     auto &engine = *reinterpret_cast<Engine *>(handle);
     const llama_vocab *vocab = llama_model_get_vocab(engine.model);
     std::vector<llama_token> tokens;
-    append(tokens, vocab, "<｜hy_begin▁of▁sentence｜><｜hy_User｜>", true);
-    append(tokens, vocab, text(env, prompt), false);  // Captions can never act as control tokens.
-    append(tokens, vocab, "<｜hy_Assistant｜>", true);
-    if (tokens.size() + kMaxOutput > kContext) return nullptr;
+    append(tokens, vocab, "<｜hy_begin▁of▁sentence｜>", true);
+    for (jsize i = 0; i < env->GetArrayLength(turns); i++) {
+        auto turn = static_cast<jbyteArray>(env->GetObjectArrayElement(turns, i));
+        const bool question = i % 2 == 0;
+        if (question) append(tokens, vocab, "<｜hy_User｜>", true);
+        append(tokens, vocab, text(env, turn), false);  // Captions can never act as control tokens.
+        append(tokens, vocab, question ? "<｜hy_Assistant｜>" : "<｜hy_place▁holder▁no▁2｜>", true);
+        env->DeleteLocalRef(turn);
+    }
+    // The earlier translation of a sentence that has grown since is a good guess: checking many
+    // words at once is far cheaper than writing them one by one. Wrong guesses are discarded.
+    std::vector<llama_token> guessed;
+    append(guessed, vocab, text(env, guess), false);
+    if (guessed.size() > kMaxOutput) guessed.resize(kMaxOutput);
+    if (tokens.size() + 2 * kMaxOutput > kContext) return nullptr;
 
     // The last token is always computed again, because its result is needed.
     size_t common = 0;
     while (common < engine.cached.size() && common + 1 < tokens.size() && engine.cached[common] == tokens[common]) common++;
-    llama_memory_t memory = llama_get_memory(engine.context);
-    if (!llama_memory_seq_rm(memory, 0, static_cast<llama_pos>(common), -1)) {
-        llama_memory_clear(memory, true);
+    if (!forgetFrom(engine, common)) {
+        forgetAll(engine);
         common = 0;
     }
-    engine.cached.resize(common);
     auto fail = [&]() -> jbyteArray {
         // An interrupted step may have left part of itself behind.
-        llama_memory_clear(memory, true);
-        engine.cached.clear();
+        forgetAll(engine);
         return nullptr;
     };
-    if (!decode(engine, std::vector<llama_token>(tokens.begin() + static_cast<long>(common), tokens.end()))) return fail();
+    const size_t promptSize = tokens.size();
+    std::vector<llama_token> pending(tokens.begin() + static_cast<long>(common), tokens.end());
+    const size_t wanted = pending.size() - 1;
+    pending.insert(pending.end(), guessed.begin(), guessed.end());
+    if (!decode(engine, pending, wanted)) return fail();
 
     jmethodID onText = env->GetMethodID(env->GetObjectClass(self), "onText", "([B)V");
     llama_sampler_reset(engine.sampler);
     std::string output;
+    int result = engine.firstResult;
+    size_t confirmed = 0;
     for (int i = 0; i < kMaxOutput; i++) {
         if (engine.cancelled) return fail();
-        const llama_token token = llama_sampler_sample(engine.sampler, engine.context, -1);
+        const llama_token token = llama_sampler_sample(engine.sampler, engine.context, result);
         if (llama_vocab_is_eog(vocab, token)) break;
         char piece[256];
         const int length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
         if (length > 0) output.append(piece, length);
+        if (confirmed < guessed.size() && guessed[confirmed] == token) {
+            confirmed++;
+            result++;
+            continue;
+        }
         jbyteArray soFar = bytes(env, output.substr(0, completeLength(output)));
         if (!soFar) return fail();
         env->CallVoidMethod(self, onText, soFar);
         env->DeleteLocalRef(soFar);
         if (env->ExceptionCheck()) return fail();
-        if (!decode(engine, {token})) return fail();
+        if (confirmed < guessed.size() && !forgetFrom(engine, promptSize + confirmed)) return fail();
+        guessed.clear();
+        confirmed = 0;
+        if (!decode(engine, {token}, 0)) return fail();
+        result = 0;
     }
     return bytes(env, output.substr(0, completeLength(output)));
 }

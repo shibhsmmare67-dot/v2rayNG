@@ -43,9 +43,9 @@ class RecognitionQueueTest {
         now = 100
         assertFalse(queue.isIdle())
         queue.done()
-        now = 119
+        now = 100 + 299_999_999
         assertFalse(queue.isIdle())
-        now = 120
+        now = 100 + 300_000_000
         assertTrue(queue.isIdle())
     }
 }

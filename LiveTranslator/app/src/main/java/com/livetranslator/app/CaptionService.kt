@@ -16,6 +16,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
@@ -71,6 +72,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private var draft: Job? = null
     private var lastDraft: Heard? = null
     private var lastDraftAt = 0L
+    private var nextLocalDraftAt = 0L
     private var settingsObserver: AutoCloseable? = null
     private var sessionId: Long? = null
     @Volatile private var paused = false
@@ -262,10 +264,24 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     private suspend fun translatePartial(first: Heard) {
         val online = settings.onlineTranslator()
         if (online == null) {
-            // A phone that needs this long should save its strength for finished sentences.
-            if ((local?.lastMillis ?: 0) > MAX_DRAFT_TIME) return
-            val text = translateOffline(first) ?: return
-            transcript.translate(first.caption.segment, first.revision, text)
+            if (localModel() == null) {
+                val text = translateOffline(first) ?: return
+                transcript.translate(first.caption.segment, first.revision, text)
+                return
+            }
+            if (!settings.localDrafts || isHot()) return
+            // Rest at least as long as the last draft took: that halves the heat.
+            delay(nextLocalDraftAt - SystemClock.elapsedRealtime())
+            val heard = partials.value ?: return
+            if (transcript.isFinal(heard.caption.segment) || heard.caption.text.length < MIN_DRAFT) return
+            val started = SystemClock.elapsedRealtime()
+            try {
+                val text = translateOffline(heard) ?: return
+                transcript.translate(heard.caption.segment, heard.revision, text)
+            } finally {
+                val now = SystemClock.elapsedRealtime()
+                nextLocalDraftAt = now + (now - started).coerceIn(MIN_REST, MAX_REST)
+            }
             return
         }
         if (!settings.liveDrafts) return
@@ -282,6 +298,9 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         lastDraftAt = SystemClock.elapsedRealtime()
         translateOnline(online, heard)
     }
+
+    /** Drafts are a luxury; without them a warm phone can recover before Android slows it down. */
+    private fun isHot() = getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
 
     private suspend fun translateFinal(heard: Heard) {
         val time = System.currentTimeMillis()
@@ -338,7 +357,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         if (heard.age > MAX_DELAY) translateSmall(heard.caption)?.let { return it }
         val segment = heard.caption.segment
         return try {
-            model.translate(heard.caption.text, transcript.before(segment, CONTEXT_LINES)) { soFar ->
+            model.translate(heard.caption.text, heard.caption.isFinal) { soFar ->
                 main.post { transcript.progress(segment, heard.revision, soFar) }
             }
         } catch (e: IOException) {
@@ -488,7 +507,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         private const val MAX_ONLINE_REQUESTS = 4
         private const val DRAFT_INTERVAL = 1_500L
         private const val MIN_DRAFT = 4
-        private const val MAX_DRAFT_TIME = 1_500L
+        private const val MIN_REST = 700L
+        private const val MAX_REST = 3_000L
         private const val MAX_DELAY = 8_000L
         private const val ACTION_START = "start"
         private const val ACTION_PAUSE = "pause"

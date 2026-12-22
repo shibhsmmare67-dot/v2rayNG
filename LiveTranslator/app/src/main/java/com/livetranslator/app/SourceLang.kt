@@ -12,13 +12,17 @@ enum class SourceLang(
     @param:StringRes val shortLabel: Int,
 ) {
     AUTO("auto", null, R.string.lang_auto, R.string.lang_auto_short),
-    KOREAN("ko", "ko", R.string.lang_ko, R.string.lang_ko_short),
+    KOREAN(null, "ko", R.string.lang_ko, R.string.lang_ko_short),
     JAPANESE("ja", "ja", R.string.lang_ja, R.string.lang_ja_short),
     ENGLISH("en", "en", R.string.lang_en, R.string.lang_en_short),
     THAI(null, "th", R.string.lang_th, R.string.lang_th_short);
 
     val speechModel: AppModel
-        get() = if (this == THAI) AppModel.THAI else AppModel.SENSE_VOICE
+        get() = when (this) {
+            KOREAN -> AppModel.KOREAN
+            THAI -> AppModel.THAI
+            else -> AppModel.SENSE_VOICE
+        }
 
     /** Every language that may need translating while this option is selected. */
     val translateCodes: Set<String>

@@ -64,6 +64,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private fun bindOffline(views: FragmentSettingsBinding, settings: Settings) {
         val store = CaptionService.modelStore(requireContext())
         fun showDelete() {
+            views.localDrafts.isVisible = settings.largeModel
             views.deleteLarge.isVisible = !settings.largeModel && store.takesSpace(AppModel.TRANSLATION)
         }
         showDelete()
@@ -72,6 +73,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             if (checked) settings.largeModel = id == R.id.offline_large
             showDelete()
         }
+        views.localDrafts.bind({ settings.localDrafts }) { settings.localDrafts = it }
         views.deleteLarge.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 withContext(Dispatchers.IO) { store.delete(AppModel.TRANSLATION) }

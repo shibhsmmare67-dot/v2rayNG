@@ -26,6 +26,9 @@ class Settings(context: Context) {
     var largeModel: Boolean
         get() = if (prefs.contains("large_model")) prefs.getBoolean("large_model", false) else plentyOfMemory
         set(value) = prefs.edit { putBoolean("large_model", value) }
+
+    /** Whether the large model also translates sentences while they are still being spoken. */
+    var localDrafts: Boolean by flag("local_drafts", true)
     private val plentyOfMemory by lazy {
         val info = ActivityManager.MemoryInfo()
         context.applicationContext.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
