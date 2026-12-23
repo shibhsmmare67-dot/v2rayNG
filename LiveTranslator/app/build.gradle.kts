@@ -28,8 +28,8 @@ android {
         applicationId = "com.livetranslator.app"
         minSdk = 29 // First version that can capture the sound of other apps.
         targetSdk = 37
-        versionCode = 9
-        versionName = "1.7.0"
+        versionCode = 10
+        versionName = "1.7.1"
         // Phones are arm64; pass -Pabi=x86_64 to build for an emulator.
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
         externalNativeBuild.cmake {

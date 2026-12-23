@@ -105,6 +105,7 @@
     <string name="local_drafts">边说边译（关掉更省电、不易发烫）</string>
     <string name="precise_speech">高精度识别</string>
     <string name="precise_hint">每句说完后再仔细听一遍，听错的字更少，译文也更准；会多用一些电和空间（韩、日、英共用约 512 MB，泰语约 170 MB），建议内存 8 GB 以上。需要先选定语言，不能用“自动”。中国大陆可能下载不了，不影响正常使用。</string>
+    <string name="precise_crashed">高精度识别上次让应用意外关闭，已自动关掉。可以在设置里重新打开</string>
     <string name="delete_precise">删除高精度识别模型，释放空间</string>
     <string name="delete_large">删除高质量模型，释放空间</string>
     <string name="section_overlay">悬浮窗</string>

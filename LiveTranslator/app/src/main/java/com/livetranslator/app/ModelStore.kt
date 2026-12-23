@@ -20,6 +20,9 @@ class ModelStore(
     private val stallMillis: Int = 20_000,
     private val sources: (AppModel, ModelFile) -> List<String> = Companion::publicSources,
 ) {
+    /** Around the first use of the more accurate speech models, which are the most demanding ones. */
+    val preciseGuard = CrashGuard(File(root, "precise.trying"))
+
     fun directory(model: AppModel) = File(root, model.name.lowercase())
 
     /** Files only get their final name after their hash was checked, so the size is enough here. */

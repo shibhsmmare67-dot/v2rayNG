@@ -98,7 +98,9 @@ class SpeechWorker(
         // More threads only compete with the translation model and the livestream.
         val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
         val preciseDir = lang.preciseModel?.takeIf { choice.precise }?.let(store::directory)
-        SpeechEngine(lang, store.directory(lang.speechModel), threads, preciseDir).use { engine ->
+        val load = { SpeechEngine(lang, store.directory(lang.speechModel), threads, preciseDir) }
+        (if (preciseDir == null) load() else store.preciseGuard.run(load)).use { engine ->
+            var proven = preciseDir == null
             // Sentences heard while loading are old by now.
             utterances.clear()
             loaded = true
@@ -110,7 +112,11 @@ class SpeechWorker(
                 val first = engine.recognize(utterance.samples)
                 val worked = System.nanoTime() - started
                 val worthRefining = utterance.isFinal && first.text.any(Char::isLetterOrDigit)
-                val result = if (worthRefining && !utterances.hasFinals()) engine.refine(utterance.samples, first) else first
+                val result = when {
+                    !worthRefining || utterances.hasFinals() -> first
+                    proven -> engine.refine(utterance.samples, first)
+                    else -> store.preciseGuard.run { engine.refine(utterance.samples, first) }.also { proven = true }
+                }
                 utterances.done(worked)
                 val spokenSeconds = utterance.samples.size.toDouble() / SpeechSegmenter.SAMPLE_RATE
                 val load = worked / 1e9 / spokenSeconds
@@ -128,7 +134,7 @@ class SpeechWorker(
             body()
         } catch (e: Exception) {
             fail(name, e)
-        } catch (e: UnsatisfiedLinkError) {
+        } catch (e: LinkageError) {
             fail(name, e)
         }
     }

@@ -139,6 +139,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             closeInput()
             projection = consent?.let(::openProjection)
             settings.useMicrophone = projection == null
+            avoidCrashingAgain()
             if (overlay == null) overlay = CaptionOverlay(this, settings, transcript, this)
             ensureWorker()
             prepareLocalModel()
@@ -177,6 +178,15 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             main,
         )
         return new
+    }
+
+    /** Without this, a phone that cannot run the more accurate speech model would close the app on every start. */
+    private fun avoidCrashingAgain() {
+        val guard = modelStore(this).preciseGuard
+        if (worker != null || !guard.crashed) return
+        guard.reset()
+        settings.preciseSpeech = false
+        Toast.makeText(this, R.string.precise_crashed, Toast.LENGTH_LONG).show()
     }
 
     private fun isPrecise() = settings.preciseModel?.let { modelStore(this).isReady(it) } == true

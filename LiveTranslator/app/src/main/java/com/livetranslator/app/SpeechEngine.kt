@@ -83,7 +83,7 @@ class SpeechEngine(
     private fun preciseConfig(dir: File, threads: Int) = OfflineModelConfig(
         cohereTranscribe = OfflineCohereTranscribeModelConfig(
             encoder = File(dir, "encoder.onnx").path,
-            decoder = File(dir, "decoder.onnx").path,
+            decoder = CohereFiles.decoder(dir).path,
             language = lang.translateCode.orEmpty(),
             usePunct = true,
             // Also leaves out "um" and repeated words, which only confuse the translation.
