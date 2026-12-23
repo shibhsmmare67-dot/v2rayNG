@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#2557D6</color>
     <!-- White and dark glass look the same in light and dark mode: the caption colour decides which one is used. -->
     <color name="glass_text">#0B1220</color>
     <color name="glass_text_dim">#4A5364</color>

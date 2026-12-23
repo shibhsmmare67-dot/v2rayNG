@@ -17,6 +17,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.livetranslator.app.databinding.FragmentDashboardBinding
 import com.livetranslator.app.databinding.TileBinding
@@ -105,6 +106,12 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
     private suspend fun showRunning(views: FragmentDashboardBinding, since: Long?) {
         views.start.setIconResource(if (since == null) R.drawable.ic_play else R.drawable.ic_stop)
         views.state.setText(if (since == null) R.string.state_stopped else R.string.state_running)
+        views.state.setTextColor(
+            MaterialColors.getColor(
+                views.state,
+                if (since == null) com.google.android.material.R.attr.colorOnSurfaceVariant else androidx.appcompat.R.attr.colorPrimary,
+            ),
+        )
         if (since == null) {
             views.start.setText(R.string.action_start)
             return

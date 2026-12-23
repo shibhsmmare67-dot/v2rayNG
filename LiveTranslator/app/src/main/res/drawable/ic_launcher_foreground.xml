@@ -1,16 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A slanted capital T. Its stem folds down from the bar and ends like the tail of a speech bubble. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,34h40a6,6 0,0 1,6 6v22a6,6 0,0 1,-6 6H52l-10,9v-9h-8a6,6 0,0 1,-6 -6V40a6,6 0,0 1,6 -6z" />
-    <path
-        android:fillColor="#111A2E"
-        android:pathData="M37,43h22v5H37z" />
-    <path
-        android:fillColor="#E0A800"
-        android:pathData="M37,53h34v6H37z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.88"
+        android:scaleY="0.88"
+        android:translateX="-0.5"
+        android:translateY="-1.5">
+        <path android:pathData="M49,46h14.5L56,67.6L37.9,78z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endColor="#D8D8DB"
+                    android:endX="46"
+                    android:endY="74"
+                    android:startColor="#6E6E74"
+                    android:startX="56"
+                    android:startY="46"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M34,33H80L75.5,46H29.5z" />
+    </group>
 </vector>
