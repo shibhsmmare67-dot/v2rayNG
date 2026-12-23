@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#2557D6</color>
-    <!-- The glass is white in light and dark mode alike, so its text is always dark. -->
-    <color name="white">#FFFFFF</color>
+    <!-- White and dark glass look the same in light and dark mode: the caption colour decides which one is used. -->
     <color name="glass_text">#0B1220</color>
-    <color name="glass_text_secondary">#333B4A</color>
     <color name="glass_text_dim">#4A5364</color>
     <color name="glass_problem">#B93A08</color>
+    <color name="glass_dark_text">#FFFFFF</color>
+    <color name="glass_dark_text_dim">#D5DAE3</color>
+    <color name="glass_dark_problem">#FFB59A</color>
     <color name="glass_button">#73FFFFFF</color>
     <color name="glass_rim">#B3FFFFFF</color>
     <color name="glass_ripple">#260B1220</color>

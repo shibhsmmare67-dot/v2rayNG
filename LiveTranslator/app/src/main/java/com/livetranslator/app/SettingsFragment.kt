@@ -37,6 +37,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             views.textSize.bind(R.string.text_size, R.string.value_sp, Settings.MIN_TEXT..Settings.MAX_TEXT, { settings.textSize }) { settings.textSize = it },
             views.opacity.bind(R.string.overlay_opacity, R.string.value_percent, Settings.MIN_OPACITY..100, { settings.overlayOpacity }) { settings.overlayOpacity = it },
         )
+        fun showColor() = views.captionColor.check(settings.captionColor.button)
+        showColor()
+        views.captionColor.addOnButtonCheckedListener { _, id, checked ->
+            val color = CaptionColor.entries.first { it.button == id }
+            if (checked && color != settings.captionColor) settings.captionColor = color
+        }
         views.reset.setOnClickListener { settings.resetOverlay() }
 
         views.bilingual.bind({ settings.bilingual }) { settings.bilingual = it }
@@ -56,6 +62,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         // Also follows changes made in the floating window.
         observer = settings.observe {
             sliders.forEach { show -> show() }
+            showColor()
             views.bilingual.isChecked = settings.bilingual
             views.speak.isChecked = settings.speak
             preview.refresh()
@@ -67,6 +74,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val store = CaptionService.modelStore(requireContext())
         fun showDelete() {
             views.localDrafts.isVisible = settings.largeModel
+            views.deletePrecise.isVisible = !settings.preciseSpeech && store.takesSpace(AppModel.PRECISE)
             views.deleteLarge.isVisible = !settings.largeModel && store.takesSpace(AppModel.TRANSLATION)
         }
         showDelete()
@@ -76,6 +84,16 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             showDelete()
         }
         views.localDrafts.bind({ settings.localDrafts }) { settings.localDrafts = it }
+        views.preciseSpeech.bind({ settings.preciseSpeech }) {
+            settings.preciseSpeech = it
+            showDelete()
+        }
+        views.deletePrecise.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                withContext(Dispatchers.IO) { store.delete(AppModel.PRECISE) }
+                showDelete()
+            }
+        }
         views.deleteLarge.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 withContext(Dispatchers.IO) { store.delete(AppModel.TRANSLATION) }

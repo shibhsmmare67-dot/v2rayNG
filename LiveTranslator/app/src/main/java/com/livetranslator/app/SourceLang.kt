@@ -24,6 +24,9 @@ enum class SourceLang(
             else -> AppModel.SENSE_VOICE
         }
 
+    /** Whether [AppModel.PRECISE] knows this language; it has to be told which one it hears. */
+    val canBePrecise: Boolean get() = this == KOREAN || this == JAPANESE || this == ENGLISH
+
     /** Every language that may need translating while this option is selected. */
     val translateCodes: Set<String>
         get() = translateCode?.let(::setOf) ?: setOf("en", "ko", "ja")

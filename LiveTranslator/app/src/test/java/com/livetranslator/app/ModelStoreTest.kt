@@ -109,15 +109,20 @@ class ModelStoreTest {
 
     /** Needs the internet: DOWNLOAD_TEST=1. */
     @Test
-    fun everyModelIsOnModelScope() {
+    fun everyModelCanBeDownloaded() {
         assumeTrue(System.getenv("DOWNLOAD_TEST") != null)
         val store = ModelStore(folder.root) { model, file -> ModelStore.publicSources(model, file).filter { "modelscope" in it } }
         runBlocking { store.download(AppModel.KOREAN) {} }
         assertTrue(store.isReady(AppModel.KOREAN))
         for (model in AppModel.entries) for (file in model.files) {
-            for (source in ModelStore.publicSources(model, file).filter { "modelscope" in it }) {
-                val connection = java.net.URL(source).openConnection() as java.net.HttpURLConnection
-                connection.setRequestProperty("Range", "bytes=10-19")
+            // Where ModelScope has a copy, that is the one that must work in mainland China.
+            val sources = ModelStore.publicSources(model, file)
+            for (source in sources.filter { "modelscope" in it }.ifEmpty { sources }) {
+                fun open(url: String) = (java.net.URL(url).openConnection() as java.net.HttpURLConnection)
+                    .apply { setRequestProperty("Range", "bytes=10-19") }
+                var connection = open(source)
+                // Android follows this redirect by itself, Java on a computer does not.
+                if (connection.responseCode == 308) connection = open(connection.getHeaderField("Location"))
                 assertTrue(source, connection.getHeaderField("Content-Range").endsWith("/${file.bytes}"))
                 connection.disconnect()
             }

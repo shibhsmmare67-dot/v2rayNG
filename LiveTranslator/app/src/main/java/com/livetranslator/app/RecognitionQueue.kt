@@ -16,6 +16,9 @@ class RecognitionQueue(private val nanoTime: () -> Long = System::nanoTime) {
         busySince == null && finals.isEmpty() && partial == null && nanoTime() >= restUntil
     }
 
+    /** Whether finished sentences are waiting, so that the current one should not take long. */
+    fun hasFinals(): Boolean = synchronized(lock) { finals.isNotEmpty() }
+
     fun put(utterance: Utterance) = synchronized(lock) {
         if (utterance.isFinal) {
             partial = null
@@ -36,12 +39,13 @@ class RecognitionQueue(private val nanoTime: () -> Long = System::nanoTime) {
         next
     }
 
-    fun done() = synchronized(lock) {
+    /** @param worked time that calls for a rest, or null for all of it */
+    fun done(worked: Long? = null) = synchronized(lock) {
         val since = busySince ?: return@synchronized
         busySince = null
         // Resting between partials keeps the phone cool without delaying finished sentences.
         val now = nanoTime()
-        restUntil = now + (now - since).coerceAtLeast(MIN_REST)
+        restUntil = now + (worked ?: (now - since)).coerceAtLeast(MIN_REST)
     }
 
     fun clear() = synchronized(lock) {

@@ -35,7 +35,7 @@ class OverlayPreview(private val container: FrameLayout, private val settings: S
         val density = metrics.density
         fun px(dp: Int) = (dp * density).roundToInt()
         panel.refreshSettings()
-        views.root.background = Glass.background(settings.overlayOpacity, 24 * density, density)
+        views.root.background = settings.captionColor.let { it.glass.background(it.opacity(settings.overlayOpacity), 24 * density, density) }
         val margin = px(14)
         val height = px(settings.overlayHeight)
         views.root.layoutParams = FrameLayout.LayoutParams(px(settings.overlayWidth), height, Gravity.CENTER)

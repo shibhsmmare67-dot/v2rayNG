@@ -99,12 +99,9 @@
         <item name="android:scaleType">fitCenter</item>
     </style>
 
-    <!-- The white glow keeps text readable where a dark video shows through. -->
     <style name="GlassText">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">3dp</item>
-        <item name="android:shadowColor">#FFFFFFFF</item>
-        <item name="android:shadowRadius">6</item>
     </style>
 </resources>

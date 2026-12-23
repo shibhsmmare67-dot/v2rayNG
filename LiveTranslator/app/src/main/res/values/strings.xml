@@ -35,6 +35,9 @@
     <string name="models_missing_with_large">首次使用需要下载语音模型（约 %1$d MB）和高质量翻译模型（约 %2$d MB），建议连接 Wi-Fi</string>
     <string name="models_downloading_large">正在下载高质量翻译模型 %1$d%%（共 %2$d MB），请不要关闭应用</string>
     <string name="models_failed_large">翻译模型下载失败。请检查网络和剩余空间（需要约 1.5 GB）后重试，会从中断处继续</string>
+    <string name="models_missing_precise">可以开始使用。再下载高精度识别模型（约 %1$d MB），听错的字会少很多，译文也更准</string>
+    <string name="models_downloading_precise">正在下载高精度识别模型 %1$d%%（共 %2$d MB）。现在就可以开始翻译</string>
+    <string name="models_failed_precise">高精度识别模型（约 %1$d MB）下载失败，中国大陆可能连不上。不影响使用，可以稍后重试，或在设置中关掉</string>
     <string name="action_download">下载模型</string>
 
     <string name="save_history">保存翻译记录</string>
@@ -95,12 +98,22 @@
     <string name="offline_small">小巧</string>
     <string name="offline_hint">都在手机上翻译，免费、不限次数、不用联网。\n高质量：腾讯混元翻译模型，约 1.35 GB，建议内存 8 GB 以上，会更耗电。在仪表盘下载。\n小巧：Google 模型，省电、速度快，但译文生硬。</string>
     <string name="local_drafts">边说边译（关掉更省电、不易发烫）</string>
+    <string name="precise_speech">高精度识别</string>
+    <string name="precise_hint">每句说完后再仔细听一遍，听错的字更少，译文也更准；会多用一些电和约 0.5 GB 空间，建议内存 8 GB 以上。支持韩语、日语、英语，需要先选定语言，不能用“自动”。</string>
+    <string name="delete_precise">删除高精度识别模型，释放空间</string>
     <string name="delete_large">删除高质量模型，释放空间</string>
     <string name="section_overlay">悬浮窗</string>
     <string name="section_captions">字幕</string>
     <string name="overlay_width">宽度</string>
     <string name="overlay_height">高度</string>
     <string name="overlay_opacity">背景不透明度</string>
+    <string name="caption_color">字幕颜色</string>
+    <string name="color_white">白</string>
+    <string name="color_black">黑</string>
+    <string name="color_red">红</string>
+    <string name="color_blue">蓝</string>
+    <string name="color_orange">橙</string>
+    <string name="color_hint">背景会自动配合：白字、橙字用深色玻璃，黑字、红字、蓝字用白色玻璃，保证看得清。</string>
     <string name="overlay_reset">恢复默认</string>
     <string name="value_dp">%1$d dp</string>
     <string name="value_sp">%1$d sp</string>
@@ -132,7 +145,7 @@
     <string name="status_translate_failed">翻译失败，请下载翻译模型或检查网络</string>
     <string name="section_online">AI 翻译</string>
     <string name="cloud">使用 AI 翻译</string>
-    <string name="cloud_hint">联系前文翻译，比离线翻译通顺得多。识别出的文字会发送给所选服务，费用由服务商向你收取；连接失败时自动改用离线翻译。</string>
+    <string name="cloud_hint">联系前文翻译，译文更通顺。装了“高质量”离线模型时，会先显示手机上的译文，AI 的译文到了再换上，所以网络慢也不会空着。识别出的文字会发送给所选服务，费用由服务商向你收取。</string>
     <string name="ai_custom">自定义 / 中转站</string>
     <string name="ai_custom_hint">支持 OpenAI、Claude、Gemini 格式的任何服务。只填网址即可，例如 https://api.site，格式和后缀会自动识别。中转站能看到识别出的文字，请选信得过的。</string>
     <string name="ai_claude">Claude</string>
@@ -166,7 +179,7 @@
     <string name="need_address">请先填写接口地址</string>
     <string name="online_thinks">这个模型会先思考再翻译，字幕会更慢、也更费钱，建议换一个</string>
     <string name="online_format">接口格式：%1$s</string>
-    <string name="live_drafts">边说边译（字幕更快，用量约多一倍）</string>
+    <string name="live_drafts">没装“高质量”离线模型时，用 AI 边说边译（用量约多一倍）</string>
     <string name="usage">已用 %1$,d 输入 + %2$,d 输出 token</string>
     <string name="usage_priced">已用 %1$,d 输入 + %2$,d 输出 token，其中 Claude 官方约 $%3$.3f</string>
     <string name="usage_reset">清零</string>
@@ -179,6 +192,7 @@
     <string name="online_problem_busy">AI 翻译繁忙或超出限额，已改用离线翻译</string>
     <string name="online_problem_model">AI 翻译的模型名称或地址不对，已改用离线翻译</string>
     <string name="online_problem_refused">AI 拒绝翻译上一句，已改用离线翻译</string>
+    <string name="online_problem_slow">AI 翻译太慢，已改用离线翻译</string>
     <string name="online_problem_network">连不上 AI 翻译服务，已改用离线翻译</string>
     <string name="online_problem_service">AI 翻译服务出错，已改用离线翻译</string>
 

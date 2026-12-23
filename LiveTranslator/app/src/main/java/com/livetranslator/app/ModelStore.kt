@@ -152,7 +152,7 @@ class ModelStore(
         fun publicSources(model: AppModel, file: ModelFile): List<String> =
             model.modelScope.map { "https://www.modelscope.cn/models/$it/resolve/master/${file.modelScopeName}" } +
                 listOf("https://huggingface.co", "https://hf-mirror.com").map {
-                    "$it/${model.repository}/resolve/main/${file.remoteFolder}${file.name}"
+                    "$it/${model.repository}/resolve/${model.revision}/${file.remoteFolder}${file.name}"
                 }
     }
 }

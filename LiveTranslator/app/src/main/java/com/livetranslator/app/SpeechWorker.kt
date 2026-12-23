@@ -15,11 +15,15 @@ class SpeechWorker(
     private val store: ModelStore,
     private val vadModel: File,
     lang: SourceLang,
+    precise: Boolean,
     private val onState: (WorkerState) -> Unit,
     private val onCaption: (Caption) -> Unit,
 ) : AutoCloseable {
     @Volatile private var running = true
-    @Volatile private var wanted = lang
+    /** @property precise whether finished sentences are heard again by [AppModel.PRECISE] */
+    private data class Choice(val lang: SourceLang, val precise: Boolean)
+
+    @Volatile private var wanted = Choice(lang, precise)
     @Volatile private var generation = 0
     @Volatile private var loaded = false
     @Volatile private var silent = false
@@ -37,8 +41,8 @@ class SpeechWorker(
         guardedThread("speech-recogniser") { while (running) recogniseIn(wanted) }
     }
 
-    fun setLanguage(lang: SourceLang) {
-        wanted = lang
+    fun setLanguage(lang: SourceLang, precise: Boolean) {
+        wanted = Choice(lang, precise)
     }
 
     /** Drops audio that has not been recognised yet. */
@@ -87,24 +91,29 @@ class SpeechWorker(
         }
     }
 
-    private fun recogniseIn(lang: SourceLang) {
+    private fun recogniseIn(choice: Choice) {
+        val lang = choice.lang
         loaded = false
         report()
         // More threads only compete with the translation model and the livestream.
         val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
-        SpeechEngine(lang, store.directory(lang.speechModel), threads).use { engine ->
+        val preciseDir = if (choice.precise) store.directory(AppModel.PRECISE) else null
+        SpeechEngine(lang, store.directory(lang.speechModel), threads, preciseDir).use { engine ->
             // Sentences heard while loading are old by now.
             utterances.clear()
             loaded = true
             report()
-            while (running && wanted == lang) {
+            while (running && wanted == choice) {
                 val before = generation
                 val utterance = utterances.take(200) ?: continue
                 val started = System.nanoTime()
-                val result = engine.recognize(utterance.samples)
-                utterances.done()
+                val first = engine.recognize(utterance.samples)
+                val worked = System.nanoTime() - started
+                val worthRefining = utterance.isFinal && first.text.any(Char::isLetterOrDigit)
+                val result = if (worthRefining && !utterances.hasFinals()) engine.refine(utterance.samples, first) else first
+                utterances.done(worked)
                 val spokenSeconds = utterance.samples.size.toDouble() / SpeechSegmenter.SAMPLE_RATE
-                val load = (System.nanoTime() - started) / 1e9 / spokenSeconds
+                val load = worked / 1e9 / spokenSeconds
                 recognitionLoad += (load - recognitionLoad) * 0.3
                 val text = result.text.trim()
                 if (running && before == generation && text.any(Char::isLetterOrDigit)) {

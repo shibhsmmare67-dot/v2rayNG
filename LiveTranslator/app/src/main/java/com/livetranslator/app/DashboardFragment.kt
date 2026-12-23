@@ -50,7 +50,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         views.engine.set(R.drawable.ic_translate, R.string.section_engine) { openTab(R.id.tab_settings) }
         views.records.set(R.drawable.ic_history, R.string.action_history) { openTab(R.id.tab_history) }
         views.previewCard.setOnClickListener { openTab(R.id.tab_settings) }
-        views.download.setOnClickListener { ModelDownloads.start(requireContext(), settings.lang, settings.largeModel) }
+        views.download.setOnClickListener { ModelDownloads.start(requireContext(), settings) }
         views.start.setOnClickListener { onStartClick(settings) }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -126,14 +126,20 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         // The small model is enough to start with, but the chosen one is still offered.
         val translationReady = if (settings.largeModel) largeReady else smallReady
         modelsReady = speechReady && (translationReady || smallReady || settings.cloudConfigured)
-        val busy = download is DownloadState.Speech || download is DownloadState.Large || download is DownloadState.Translation
+        val busy = download is DownloadState.Speech || download is DownloadState.Large ||
+            download is DownloadState.Translation || download is DownloadState.Precise
+        val preciseReady = !settings.wantsPrecise || store.isReady(AppModel.PRECISE)
+        val preciseMegabytes = AppModel.PRECISE.totalBytes / 1_000_000
         val megabytes = lang.speechModel.totalBytes / 1_000_000
         val largeMegabytes = AppModel.TRANSLATION.totalBytes / 1_000_000
         views.modelStatus.text = when {
             download is DownloadState.Speech -> getString(R.string.models_downloading_speech, download.percent, megabytes)
             download is DownloadState.Large -> getString(R.string.models_downloading_large, download.percent, largeMegabytes)
             download is DownloadState.Translation -> getString(R.string.models_downloading_translation)
-            speechReady && translationReady -> getString(R.string.models_ready)
+            download is DownloadState.Precise -> getString(R.string.models_downloading_precise, download.percent, preciseMegabytes)
+            speechReady && translationReady && preciseReady -> getString(R.string.models_ready)
+            speechReady && translationReady ->
+                getString(if (download is DownloadState.PreciseFailed) R.string.models_failed_precise else R.string.models_missing_precise, preciseMegabytes)
             download is DownloadState.SpeechFailed -> getString(R.string.models_failed_speech)
             download is DownloadState.LargeFailed -> getString(R.string.models_failed_large)
             download is DownloadState.TranslationFailed -> getString(R.string.models_failed_translation)
@@ -146,7 +152,8 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         views.progress.isIndeterminate = download is DownloadState.Translation
         if (download is DownloadState.Speech) views.progress.setProgressCompat(download.percent, false)
         if (download is DownloadState.Large) views.progress.setProgressCompat(download.percent, false)
-        views.download.isVisible = !busy && !(speechReady && translationReady)
+        if (download is DownloadState.Precise) views.progress.setProgressCompat(download.percent, false)
+        views.download.isVisible = !busy && !(speechReady && translationReady && preciseReady)
     }
 
     private fun chooseLanguage(settings: Settings) {

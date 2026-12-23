@@ -8,7 +8,7 @@
 
 1. 安装 APK，选择直播语言，点“下载模型”（韩语约 76 MB，英/日/自动约 240 MB，泰语约 160 MB，另有高质量翻译模型约 1.35 GB，或小巧的 Google 模型）。
 2. 点“开始翻译”，按提示允许悬浮窗、录音和屏幕录制。应用只读取声音，不保存画面或录音。
-3. 切到直播应用即可。拖悬浮窗顶部可移动，拖右下角改变宽高：窗口越大，看到的翻译越多；在字幕上滑动可翻看前面的内容，点字幕可隐藏按钮。功能按钮或缩小后的圆点会打开侧边菜单，可切换语言、内录/麦克风、双语/译文、字号、朗读和暂停。
+3. 切到直播应用即可。拖悬浮窗顶部可移动，拖右下角改变宽高：窗口越大，看到的翻译越多；在字幕上滑动可翻看前面的内容，点字幕可隐藏按钮。功能按钮或缩小后的圆点会打开侧边菜单，可切换语言、内录/麦克风、双语/译文、字号、字幕颜色（白、黑、红、蓝、橙，背景自动配合）、朗读和暂停。
 4. “翻译记录”按每次直播保存，可导出为 TXT。
 
 直播应用可以禁止内录，此时悬浮窗显示“无声”，请外放声音并改用麦克风。
@@ -18,7 +18,8 @@
 - 语音识别在手机上完成：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，韩语和泰语用 Zipformer，英语、日语和自动识别用 SenseVoice。
 - 翻译默认在手机上完成。内存 8 GB 以上的手机默认用腾讯 [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF)（Apache-2.0），由 [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT）运行，会联系前几句，只计算新增的内容，手机发热时暂停“边说边译”；其余手机默认用 Google ML Kit，质量有限。可在“设置 → 离线翻译”切换。大模型未就绪、出错或跟不上时改用 ML Kit（如已下载）。
 - 也可以用在线 AI：在“设置 → AI 翻译”选择服务、填写自己的 API 密钥、从列表选择模型，译文会联系前文、通顺得多。内置 Claude、Gemini、OpenAI、DeepSeek、通义千问、智谱、豆包、Kimi、硅基流动、OpenRouter 和 Grok；中转站、其他服务以及家里电脑上的 Ollama、LM Studio 选“自定义 / 中转站”，只填网址，接口格式（OpenAI、OpenAI Responses、Claude、Gemini）会自动识别。识别出的文字会发送给该服务并由其收费，失败时自动改用离线翻译。
-- 模型从魔搭（ModelScope）下载，中国大陆可直接使用；失败或太慢时改用 Hugging Face 和 hf-mirror.com。每个文件都核对 SHA-256，来源不同内容也完全相同。
+- 内存 8 GB 以上的手机默认使用“高精度识别”：每句说完后由 [Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)（Apache-2.0，[社区转换版](https://huggingface.co/sakurasui/cohere-transcribe-2.0-nano-sherpa-onnx-int8)，约 512 MB）再听一遍，支持韩、日、英。魔搭没有这个模型，只能从 Hugging Face 或其镜像下载。
+- 其他模型从魔搭（ModelScope）下载，中国大陆可直接使用；失败或太慢时改用 Hugging Face 和 hf-mirror.com。每个文件都核对 SHA-256，来源不同内容也完全相同。
 
 ## 构建
 

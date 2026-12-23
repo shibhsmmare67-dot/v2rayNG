@@ -34,6 +34,12 @@ class Settings(context: Context) {
         get() = if (prefs.contains("large_model")) prefs.getBoolean("large_model", false) else plentyOfMemory
         set(value) = prefs.edit { putBoolean("large_model", value) }
 
+    /** Whether finished sentences are heard again by [AppModel.PRECISE]. */
+    var preciseSpeech: Boolean
+        get() = if (prefs.contains("precise_speech")) prefs.getBoolean("precise_speech", false) else plentyOfMemory
+        set(value) = prefs.edit { putBoolean("precise_speech", value) }
+    val wantsPrecise: Boolean get() = preciseSpeech && lang.canBePrecise
+
     /** Whether the large model also translates sentences while they are still being spoken. */
     var localDrafts: Boolean by flag("local_drafts", true)
     private val plentyOfMemory by lazy {
@@ -64,11 +70,16 @@ class Settings(context: Context) {
     /** Caption text size in sp. */
     var textSize: Int by number("text_size", 17)
 
+    /** Colour of the captions, which also decides the colour of the glass. */
+    var captionColor: CaptionColor
+        get() = CaptionColor.fromName(prefs.getString("caption_color", null))
+        set(value) = prefs.edit { putString("caption_color", value.name) }
+
     /** Size of the floating window in dp. */
     var overlayWidth: Int by number("overlay_width", DEFAULT_WIDTH)
     var overlayHeight: Int by number("overlay_height", DEFAULT_HEIGHT)
 
-    /** Percentage of white in the floating window's glass. */
+    /** How solid the floating window's glass is, in percent. */
     var overlayOpacity: Int by number("overlay_opacity", DEFAULT_OPACITY)
 
     /** Position of the floating window in pixels. */
@@ -140,7 +151,7 @@ class Settings(context: Context) {
     }
 
     fun resetOverlay() = prefs.edit {
-        listOf("text_size", "overlay_width", "overlay_height", "overlay_opacity", "overlay_x", "overlay_y").forEach(::remove)
+        listOf("text_size", "caption_color", "overlay_width", "overlay_height", "overlay_opacity", "overlay_x", "overlay_y").forEach(::remove)
     }
 
     /** Calls [onChange] on the main thread after every change until the result is closed. */

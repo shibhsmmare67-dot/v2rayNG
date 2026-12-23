@@ -24,6 +24,7 @@ enum class OnlineProblem(@param:StringRes val text: Int) {
     MODEL(R.string.online_problem_model),
     REFUSED(R.string.online_problem_refused),
     NETWORK(R.string.online_problem_network),
+    SLOW(R.string.online_problem_slow),
     SERVICE(R.string.online_problem_service),
 }
 

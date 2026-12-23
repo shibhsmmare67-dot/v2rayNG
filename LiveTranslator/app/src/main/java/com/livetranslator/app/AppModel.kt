@@ -3,9 +3,15 @@ package com.livetranslator.app
 /**
  * Models downloaded on first use. Hashes are pinned, so any copy can serve them.
  * @property repository on Hugging Face, which is blocked in mainland China
+ * @property revision version of that repository
  * @property modelScope repositories with the same files on ModelScope, which is not
  */
-enum class AppModel(val repository: String, val modelScope: List<String>, val files: List<ModelFile>) {
+enum class AppModel(
+    val repository: String,
+    val modelScope: List<String>,
+    val files: List<ModelFile>,
+    val revision: String = "main",
+) {
     /** English and Japanese, and Korean when the language has to be detected. */
     SENSE_VOICE(
         "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
@@ -35,6 +41,23 @@ enum class AppModel(val repository: String, val modelScope: List<String>, val fi
             ModelFile("joiner-epoch-12-avg-5.int8.onnx", 1_033_417, "6ee983924b39ed7d5a57a57963daeaaeafcfc2095f0eae5bb0446fbba34842cf", "exp/", "joiner.int8.onnx"),
             ModelFile("encoder-epoch-12-avg-5.int8.onnx", 154_671_320, "9ceb14519103b854bafb41b952ac0aaedc037825c9d5aa991a8849f93d8cfc7d", "exp/", "encoder.int8.onnx"),
         ),
+    ),
+
+    /**
+     * Cohere Transcribe 2.0 Nano, converted by the community (Apache-2.0): makes about half the mistakes of the
+     * other models, but takes longer, so it only hears finished sentences. ModelScope has no copy.
+     */
+    PRECISE(
+        "sakurasui/cohere-transcribe-2.0-nano-sherpa-onnx-int8",
+        emptyList(),
+        listOf(
+            ModelFile("tokens.txt", 207_432, "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899"),
+            ModelFile("decoder.onnx", 383_733, "ff96a2ed6d20e01e09c5689e8521fab192511cf2c7fdff5bab7d51a001c9e9a4"),
+            ModelFile("encoder.onnx", 2_434_985, "c4ef6ee9a3f15c99b3ee709de848e1336fc1cc4d64480ab2edae7abecf9bf76c"),
+            ModelFile("decoder.onnx.data", 137_154_560, "31124db9a39256d88a4ca846cc627ad881b1b3a6a17cc663e660a4abbd5f552e"),
+            ModelFile("encoder.onnx.data", 371_791_872, "3598ea22525ec29c7a4f59b13833fd98c68efb9df9cb84702de1c848307ddece"),
+        ),
+        "615e19a1b560ff4da70f1afb44bf6baf183f95f2",
     ),
 
     /** Tencent Hy-MT3 1.8B: translates between all supported languages. See [LocalModel]. */

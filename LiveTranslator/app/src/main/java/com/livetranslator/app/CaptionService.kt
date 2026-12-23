@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** @property revision which version of the sentence this is, as numbered by [Transcript] */
 private class Heard(val caption: Caption, val revision: Int) {
@@ -93,6 +95,15 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             }
         }
         scope.launch { for (heard in finals) translateFinal(heard) }
+        // A model that has just arrived is used from the next sentence on.
+        scope.launch {
+            ModelDownloads.state.collect {
+                if (it == DownloadState.Idle && overlay != null) {
+                    updateWorker()
+                    prepareLocalModel()
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -107,7 +118,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
     /** Applies changes made in the app or in the floating window at once. */
     private fun onSettingsChanged() {
         overlay?.refreshSettings()
-        worker?.setLanguage(settings.lang)
+        updateWorker()
         if (settings.onlineTranslator() == null) onlineProblem = null
         prepareLocalModel()
         showStatus()
@@ -168,9 +179,14 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         return new
     }
 
+    private fun isPrecise() = settings.wantsPrecise && modelStore(this).isReady(AppModel.PRECISE)
+
+    private fun updateWorker() = worker?.setLanguage(settings.lang, isPrecise())
+
     private fun ensureWorker() {
         worker?.let {
             it.discardPending()
+            updateWorker()
             return
         }
         val vad = File(filesDir, "silero_vad.onnx")
@@ -183,6 +199,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             modelStore(this),
             vad,
             settings.lang,
+            isPrecise(),
             onState = { state ->
                 main.post {
                     workerState = state
@@ -199,7 +216,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         if (!settings.largeModel) {
             local?.close()
             local = null
-        } else if (settings.onlineTranslator() == null) {
+        } else {
             localModel()
         }
     }
@@ -262,7 +279,8 @@ class CaptionService : Service(), CaptionOverlay.Actions {
 
     /** Translates a sentence that is still being spoken. */
     private suspend fun translatePartial(first: Heard) {
-        val online = settings.onlineTranslator()
+        // Drafts from the phone are quicker, and cost nothing.
+        val online = if (localModel() == null) settings.onlineTranslator() else null
         if (online == null) {
             if (localModel() == null) {
                 val text = translateOffline(first) ?: return
@@ -296,7 +314,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         }
         lastDraft = heard
         lastDraftAt = SystemClock.elapsedRealtime()
-        translateOnline(online, heard)
+        translateOnline(online, heard, showProgress = true, ONLINE_LIMIT)?.let { transcript.translate(caption.segment, heard.revision, it) }
     }
 
     /** Drafts are a luxury; without them a warm phone can recover before Android slows it down. */
@@ -309,37 +327,61 @@ class CaptionService : Service(), CaptionOverlay.Actions {
             finishFinal(heard, time, translateOffline(heard))
             return
         }
-        // Not awaited: a slow service must not hold up the next sentence.
+        val segment = heard.caption.segment
+        val large = localModel() != null
+        var spoken = false
+        // The phone's own translation appears first, so that a slow service never leaves a sentence blank.
+        val quick = scope.async {
+            // The small model is a last resort: its text would only distract from the better one.
+            if (!large) delay(PATIENCE)
+            translateOffline(heard)?.also {
+                transcript.translate(segment, heard.revision, it)
+                if (large) {
+                    speak(it)
+                    spoken = true
+                }
+            }
+        }
+        // Not awaited: a slow service must not hold up the next sentence either.
         onlineRequests++
         scope.launch {
-            val text = try {
-                translateOnline(online, heard)
+            val better = try {
+                translateOnline(online, heard, showProgress = !large, ONLINE_LIMIT)
             } finally {
                 onlineRequests--
             }
-            finishFinal(heard, time, text ?: translateOffline(heard))
+            if (better == null) {
+                finishFinal(heard, time, quick.await(), aloud = !spoken)
+            } else {
+                quick.cancel()
+                // The next revision, because parts of the quick translation may still be on their way.
+                transcript.translate(segment, heard.revision + 1, better)
+                finishFinal(heard, time, better, aloud = !spoken)
+            }
         }
+        if (large) quick.join()
     }
 
-    private suspend fun finishFinal(heard: Heard, time: Long, text: String?) {
+    private suspend fun finishFinal(heard: Heard, time: Long, text: String?, aloud: Boolean = true) {
         translateFailed = text == null
         showStatus()
         if (text != null) {
             transcript.translate(heard.caption.segment, heard.revision, text)
-            speak(text)
+            if (aloud) speak(text)
         }
         if (settings.saveHistory) save(CaptionRecord(time, heard.caption.text, text.orEmpty()))
     }
 
-    /** Shows the translation while it arrives. Returns null when the service failed. */
-    private suspend fun translateOnline(online: OnlineTranslator, heard: Heard): String? {
+    /** Returns null when the service failed or took longer than [limit]. */
+    private suspend fun translateOnline(online: OnlineTranslator, heard: Heard, showProgress: Boolean, limit: Long): String? {
         val segment = heard.caption.segment
         return try {
-            val text = online.translate(heard.caption.text, transcript.before(segment, CONTEXT_LINES)) { soFar ->
-                main.post { transcript.progress(segment, heard.revision, soFar) }
+            val text = withTimeoutOrNull(limit) {
+                online.translate(heard.caption.text, transcript.before(segment, CONTEXT_LINES)) { soFar ->
+                    if (showProgress) main.post { transcript.progress(segment, heard.revision, soFar) }
+                }
             }
-            transcript.translate(segment, heard.revision, text)
-            onlineProblem = null
+            onlineProblem = if (text == null) OnlineProblem.SLOW else null
             text
         } catch (e: OnlineException) {
             Log.w("Online translation failed: ${e.problem}", e)
@@ -505,6 +547,12 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         private const val NOTIFICATION = 1
         private const val CONTEXT_LINES = 4
         private const val MAX_ONLINE_REQUESTS = 4
+
+        /** After this a sentence is left as it is: the conversation has moved on. */
+        private const val ONLINE_LIMIT = 10_000L
+
+        /** How long to wait for the service before the small model steps in. */
+        private const val PATIENCE = 2_500L
         private const val DRAFT_INTERVAL = 1_500L
         private const val MIN_DRAFT = 4
         private const val MIN_REST = 700L

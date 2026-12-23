@@ -1,5 +1,6 @@
 package com.livetranslator.app
 
+import com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -16,8 +17,13 @@ class SpeechEngine(
     private val lang: SourceLang,
     modelDir: File,
     threads: Int,
+    preciseDir: File? = null,
 ) : AutoCloseable {
     private val recognizer = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig(modelDir, threads)))
+    private val precise = preciseDir?.takeIf { lang.canBePrecise }?.let {
+        OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = preciseConfig(it, threads)))
+    }
+
     fun recognize(samples: FloatArray): Recognized {
         val stream = recognizer.createStream()
         try {
@@ -30,6 +36,22 @@ class SpeechEngine(
             // The recogniser sometimes separates Japanese words with spaces.
             val text = if (code == "ja") result.text.filterNot(Char::isWhitespace) else result.text
             return Recognized(text, code)
+        } finally {
+            stream.release()
+        }
+    }
+
+    /** Listens again with the more accurate model, if there is one. [first] is what [recognize] understood. */
+    fun refine(samples: FloatArray, first: Recognized): Recognized {
+        val recognizer = precise ?: return first
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(samples, SpeechSegmenter.SAMPLE_RATE)
+            recognizer.decode(stream)
+            val text = recognizer.getResult(stream).text.trim()
+            // Such models can get caught in a loop, which the first one never does.
+            val plausible = text.any(Char::isLetterOrDigit) && text.length <= 2 * first.text.length + MAX_EXTRA
+            return if (plausible) first.copy(text = text) else first
         } finally {
             stream.release()
         }
@@ -48,7 +70,21 @@ class SpeechEngine(
 
     override fun close() {
         recognizer.release()
+        precise?.release()
     }
+
+    private fun preciseConfig(dir: File, threads: Int) = OfflineModelConfig(
+        cohereTranscribe = OfflineCohereTranscribeModelConfig(
+            encoder = File(dir, "encoder.onnx").path,
+            decoder = File(dir, "decoder.onnx").path,
+            language = lang.translateCode.orEmpty(),
+            usePunct = true,
+            // Also leaves out "um" and repeated words, which only confuse the translation.
+            useItn = true,
+        ),
+        tokens = File(dir, "tokens.txt").path,
+        numThreads = threads,
+    )
 
     private fun modelConfig(dir: File, threads: Int): OfflineModelConfig {
         fun path(name: String) = File(dir, name).path
@@ -75,6 +111,7 @@ class SpeechEngine(
 
     private companion object {
         const val NOISE_WIDTH = 0.01f
+        const val MAX_EXTRA = 20
         const val TAIL_SAMPLES = SpeechSegmenter.SAMPLE_RATE / 5
     }
 }

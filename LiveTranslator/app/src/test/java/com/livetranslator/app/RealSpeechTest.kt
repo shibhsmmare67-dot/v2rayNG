@@ -46,6 +46,25 @@ class RealSpeechTest {
 
     @Test fun automatic() = assertTrue(finals(SourceLang.AUTO, "ko.wav").contains("조금만 생각을 하면서"))
 
+    @Test
+    fun preciseModelHearsBetter() {
+        assumeTrue("SPEECH_TEST_DIR is not set", root != null)
+        val models = ModelStore(File(root, "models"))
+        assumeTrue(models.isReady(AppModel.PRECISE))
+        for ((lang, expected) in mapOf(SourceLang.KOREAN to "조금만 생각을 하면서", SourceLang.JAPANESE to "弁当", SourceLang.ENGLISH to "chieftain")) {
+            val bytes = File(models.directory(AppModel.SENSE_VOICE), "test_wavs/${lang.translateCode}.wav").readBytes()
+            val pcm = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            val speech = FloatArray(pcm.remaining()) { pcm.get(it) / 32768f }
+            SpeechEngine(lang, models.directory(lang.speechModel), 2, models.directory(AppModel.PRECISE)).use { engine ->
+                val first = engine.recognize(speech)
+                val refined = engine.refine(speech, first)
+                println("PRECISE ${first.text} → ${refined.text}")
+                assertTrue(refined.text, expected in refined.text)
+                assertTrue("a runaway answer must be dropped", engine.refine(speech, Recognized("", "ko")).text.length <= 20)
+            }
+        }
+    }
+
     @Test fun thai() = assertTrue(finals(SourceLang.THAI, "1.wav").contains("ผลการแข่งขัน"))
 
     /** Plays a recording at real speed through both worker threads, as on a phone. */
@@ -61,7 +80,7 @@ class RealSpeechTest {
         val ready = java.util.concurrent.CountDownLatch(1)
         var start = 0L
         val worker = SpeechWorker(
-            store, File(root, "silero_vad.onnx"), SourceLang.KOREAN,
+            store, File(root, "silero_vad.onnx"), SourceLang.KOREAN, precise = store.isReady(AppModel.PRECISE),
             onState = { if (it == WorkerState.LISTENING) ready.countDown() },
             onCaption = { captions += (System.nanoTime() - start) / 1e9 to it },
         )

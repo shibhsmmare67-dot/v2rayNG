@@ -7,11 +7,9 @@
 
     <TextView
         android:id="@+id/original"
-        style="@style/GlassText"
-        android:textColor="@color/glass_text_dim" />
+        style="@style/GlassText" />
 
     <TextView
         android:id="@+id/translation"
-        style="@style/GlassText"
-        android:textColor="@color/glass_text" />
+        style="@style/GlassText" />
 </LinearLayout>

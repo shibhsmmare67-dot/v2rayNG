@@ -72,7 +72,6 @@ class CaptionOverlay(
         }
         makeDraggable(views.resize, { width to height }, resize, onTap = null)
 
-        views.bubble.setColorFilter(context.getColor(R.color.glass_text))
         dialog.setContentView(views.root)
         dialog.setCanceledOnTouchOutside(false)
         window.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
@@ -89,9 +88,10 @@ class CaptionOverlay(
         y = settings.overlayY
         captions.refreshSettings()
         menu.refresh(minimized, paused)
+        val color = settings.captionColor
         val radius = (if (minimized) 26 else 24) * density
-        window.setBackgroundDrawable(Glass.background(settings.overlayOpacity, radius, density))
-        // Phones that cannot blur simply ignore this and show plain translucent white.
+        window.setBackgroundDrawable(color.glass.background(color.opacity(settings.overlayOpacity), radius, density))
+        // Phones that cannot blur simply ignore this and show plain translucent glass.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setBackgroundBlurRadius(px(BLUR))
         applyBounds()
     }

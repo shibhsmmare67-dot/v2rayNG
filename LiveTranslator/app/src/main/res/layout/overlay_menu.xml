@@ -70,6 +70,10 @@
         </LinearLayout>
 
         <include
+            android:id="@+id/color"
+            layout="@layout/menu_row" />
+
+        <include
             android:id="@+id/speak"
             layout="@layout/menu_row" />
 

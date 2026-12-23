@@ -37,6 +37,7 @@ class CaptionMenu(
         views.speak.onClick { actions.onSpeakClick() }
         views.app.onClick(closes = true) { actions.onOpenAppClick() }
         views.stop.onClick(closes = true) { actions.onCloseClick() }
+        views.color.onClick { settings.captionColor = settings.captionColor.next() }
         views.textSmaller.setOnClickListener { changeTextSize(-2) }
         views.textLarger.setOnClickListener { changeTextSize(2) }
 
@@ -59,8 +60,8 @@ class CaptionMenu(
             return
         }
         refresh(minimized, paused)
-        // Denser than the captions: small text must stay readable over any video.
-        window.setBackgroundDrawable(Glass.background(maxOf(settings.overlayOpacity, 88), 20 * density, density))
+        // Always white, and denser than the captions: small text must stay readable over any video.
+        window.setBackgroundDrawable(Glass.WHITE.background(maxOf(settings.overlayOpacity, 88), 20 * density, density))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setBackgroundBlurRadius((22 * density).roundToInt())
         place(anchor)
         dialog.show()
@@ -93,6 +94,7 @@ class CaptionMenu(
             R.string.action_speak, if (settings.speak) on else off,
         )
         views.textSize.text = context.getString(R.string.menu_text_size, settings.textSize)
+        views.color.show(R.drawable.ic_palette, R.string.caption_color, settings.captionColor.label)
         views.app.show(R.drawable.ic_settings, R.string.menu_app)
         views.stop.show(R.drawable.ic_close, R.string.action_stop)
     }

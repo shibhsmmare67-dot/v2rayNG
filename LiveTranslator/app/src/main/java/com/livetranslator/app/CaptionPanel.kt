@@ -1,10 +1,12 @@
 package com.livetranslator.app
 
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -24,6 +26,7 @@ class CaptionPanel(
 ) {
     private val rows = Rows()
     private var following = true
+    private var healthy = true
 
     /** Called when the captions are tapped. */
     var onTap: () -> Unit = {}
@@ -81,6 +84,7 @@ class CaptionPanel(
     }
 
     fun refreshSettings() {
+        applyColors()
         views.title.text = buildString {
             append(views.root.context.getString(settings.lang.shortLabel))
             if (settings.cloudConfigured && settings.service != AiService.CUSTOM) {
@@ -95,10 +99,28 @@ class CaptionPanel(
     fun setStatus(@StringRes text: Int?, healthy: Boolean) {
         views.status.isVisible = text != null
         if (text != null) views.status.setText(text)
-        val color = views.root.context.getColor(if (healthy) R.color.glass_text else R.color.glass_problem)
-        views.status.setTextColor(color)
-        views.dot.setColorFilter(color)
+        this.healthy = healthy
+        applyColors()
     }
+
+    /** The buttons and messages only have to suit the glass; the translation has the colour the user chose. */
+    private fun applyColors() {
+        val context = views.root.context
+        val glass = settings.captionColor.glass
+        val ink = context.getColor(glass.ink)
+        listOf(views.menu, views.pause, views.minimize, views.close, views.bubble).forEach { it.setColorFilter(ink) }
+        views.resize.setColorFilter(context.getColor(glass.dim))
+        views.title.setTextColor(context.getColor(glass.dim))
+        views.latest.backgroundTintList = ColorStateList.valueOf(ink)
+        views.latest.setTextColor(glass.body)
+        val state = if (healthy) ink else context.getColor(glass.problem)
+        views.dot.setColorFilter(state)
+        views.status.setTextColor(state)
+        views.status.glow(glass)
+    }
+
+    /** Keeps text readable where a video of the same colour shows through. */
+    private fun TextView.glow(glass: Glass) = setShadowLayer(GLOW, 0f, 0f, glass.body)
 
     private fun setFollowing(value: Boolean) {
         following = value
@@ -123,15 +145,20 @@ class CaptionPanel(
             val line = transcript.lines[position]
             val newest = position == itemCount - 1
             val size = settings.textSize.toFloat()
+            val color = settings.captionColor
             holder.views.original.apply {
                 text = line.original
                 textSize = size * 0.78f
+                setTextColor(context.getColor(color.glass.dim))
+                glow(color.glass)
                 // Without a translation yet, the original shows that something is being heard.
                 isVisible = settings.bilingual || line.translation.isEmpty()
             }
             holder.views.translation.apply {
                 text = line.translation
                 textSize = size
+                setTextColor(color.text)
+                glow(color.glass)
                 isVisible = line.translation.isNotEmpty()
                 setTypeface(null, if (newest) Typeface.BOLD else Typeface.NORMAL)
             }
@@ -142,5 +169,6 @@ class CaptionPanel(
 
     private companion object {
         const val FAR = 100_000
+        const val GLOW = 6f
     }
 }
