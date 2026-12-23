@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
+
+        <LinearLayout
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/dot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/glass_dot" />
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:id="@+id/menu"
+                style="@style/GlassIcon"
+                android:contentDescription="@string/action_menu"
+                android:src="@drawable/ic_settings" />
+
+            <ImageView
+                android:id="@+id/pause"
+                style="@style/GlassIcon"
+                android:contentDescription="@string/action_pause"
+                android:src="@drawable/ic_pause" />
+
+            <ImageView
+                android:id="@+id/minimize"
+                style="@style/GlassIcon"
+                android:contentDescription="@string/action_minimize"
+                android:src="@drawable/ic_minimize" />
+
+            <ImageView
+                android:id="@+id/close"
+                style="@style/GlassIcon"
+                android:contentDescription="@string/action_close"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/status"
+            style="@style/GlassText"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="2dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/captions"
+            android:fadeScrollbars="true"
+            android:scrollbars="vertical" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/latest"
+        style="@style/GlassButton"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/glass_button_solid"
+        android:text="@string/action_latest"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/resize"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="bottom|end"
+        android:contentDescription="@string/action_resize"
+        android:padding="9dp"
+        android:src="@drawable/ic_resize" />
+
+    <ImageView
+        android:id="@+id/bubble"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/action_expand"
+        android:padding="13dp"
+        android:src="@drawable/ic_caption"
+        android:visibility="gone" />
+</FrameLayout>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stands in for a video, so transparency can be judged. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="315" android:startColor="#2B2B2E" android:centerColor="#7C7C82" android:endColor="#C9C9CE" />
+    <corners android:radius="20dp" />
+</shape>

@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">直播同传</string>
+
+    <string name="lang_auto">自动（英/韩/日）</string>
+    <string name="lang_ko">韩语</string>
+    <string name="lang_ja">日语</string>
+    <string name="lang_en">英语</string>
+    <string name="lang_th">泰语 · 直播聊天</string>
+    <string name="lang_th_video">泰语 · 影视节目</string>
+    <string name="lang_auto_short">自动→中</string>
+    <string name="lang_ko_short">韩→中</string>
+    <string name="lang_ja_short">日→中</string>
+    <string name="lang_en_short">英→中</string>
+    <string name="lang_th_short">泰→中</string>
+    <string name="lang_th_video_short">泰影视→中</string>
+
+    <string name="section_language">直播语言</string>
+    <string name="section_source">声音来源</string>
+    <string name="section_models">离线模型</string>
+    <string name="source_internal">内录（手机声音）</string>
+    <string name="source_mic">麦克风</string>
+    <string name="source_internal_short">内录</string>
+    <string name="source_mic_short">麦克风</string>
+    <string name="source_hint">优先用内录。如果直播应用禁止内录，悬浮窗会提示无声，这时请外放声音并改用麦克风。</string>
+    <string name="mode_bilingual">双语</string>
+    <string name="mode_translation">译文</string>
+
+    <string name="models_ready">已就绪，可以离线使用</string>
+    <string name="models_missing">首次使用需要下载语音模型（约 %1$d MB）和翻译模型，建议连接 Wi-Fi</string>
+    <string name="models_missing_translation">语音模型已就绪，还需要下载翻译模型</string>
+    <string name="models_downloading_speech">正在下载语音模型 %1$d%%（共 %2$d MB）</string>
+    <string name="models_downloading_translation">正在从 Google 下载翻译模型…</string>
+    <string name="models_failed_speech">语音模型下载失败。请检查网络后重试，会从中断处继续</string>
+    <string name="models_failed_translation">翻译模型下载失败。它由 Google 提供，中国大陆可能连不上。请在“设置 → 离线翻译”选“高质量”（国内可下载），或改用在线 AI 翻译</string>
+    <string name="models_missing_large">可以开始使用。再下载高质量翻译模型（约 %1$d MB），译文会通顺得多，建议连接 Wi-Fi</string>
+    <string name="models_missing_with_large">首次使用需要下载语音模型（约 %1$d MB）和高质量翻译模型（约 %2$d MB），建议连接 Wi-Fi</string>
+    <string name="models_downloading_large">正在下载高质量翻译模型 %1$d%%（共 %2$d MB），请不要关闭应用</string>
+    <string name="models_failed_large">翻译模型下载失败。请检查网络和剩余空间（需要约 1.5 GB）后重试，会从中断处继续</string>
+    <string name="models_missing_precise">可以开始使用。再下载高精度识别模型（约 %1$d MB），听错的字会少很多，译文也更准</string>
+    <string name="models_downloading_precise">正在下载高精度识别模型 %1$d%%（共 %2$d MB）。现在就可以开始翻译</string>
+    <string name="models_failed_precise">高精度识别模型（约 %1$d MB）下载失败，中国大陆可能连不上。不影响使用，可以稍后重试，或在设置中关掉</string>
+    <string name="notice_title">中国大陆使用通告</string>
+    <string name="notice_close">知道了</string>
+    <string name="notice_text"><b>可以直接使用</b>\n• 语音识别：韩语、日语、英语、泰语（直播、影视）、自动\n• 离线翻译“高质量”（混元）\n• AI 翻译：DeepSeek、通义千问、智谱 GLM、豆包、Kimi、硅基流动\n\n<b>不一定能用</b>\n• “高精度识别”模型：国内没有下载点，可能下载不了。没有它也能正常翻译，只是听错的字多一些\n• 中转站：看它的线路，填好后点“测试翻译”就知道\n• OpenRouter\n\n<b>一般不能直接使用</b>\n• 离线翻译“小巧”：由 Google 提供，请改选“高质量”\n• AI 翻译：Claude、OpenAI、Gemini、Grok 的官方接口\n\n以上按下载来源和各服务的开放地区整理，实际以你的网络为准。模型下载完以后，离线识别和翻译不需要联网。</string>
+    <string name="action_download">下载模型</string>
+
+    <string name="save_history">保存翻译记录</string>
+    <string name="text_size">字幕大小</string>
+    <string name="cloud_url">接口地址，例如 https://api.site</string>
+    <string name="cloud_url_invalid">地址无法使用。必须是 https 网址；只有家里局域网内的电脑可以用 http</string>
+    <string name="cloud_key">API 密钥</string>
+    <string name="cloud_model">模型名称</string>
+
+    <string name="action_start">开始</string>
+    <string name="action_stop">停止翻译</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_resume">继续</string>
+    <string name="action_minimize">最小化</string>
+    <string name="action_expand">展开字幕</string>
+    <string name="action_close">关闭</string>
+    <string name="action_speak">朗读译文</string>
+    <string name="action_history">翻译记录</string>
+    <string name="action_export">导出</string>
+    <string name="action_delete">删除</string>
+    <string name="action_back">返回</string>
+
+    <string name="status_loading">加载中…</string>
+    <string name="status_paused">已暂停</string>
+    <string name="status_silent">没有声音，直播应用可能禁止内录，可改用麦克风</string>
+    <string name="status_mic_silent">麦克风没有声音</string>
+    <string name="status_input_lost">收音已中断，点继续按钮恢复</string>
+    <string name="status_failed">语音识别启动失败，请重启应用</string>
+
+    <string name="channel_name">实时翻译</string>
+    <string name="notification_title">正在实时翻译</string>
+
+    <string name="need_models">请先下载模型</string>
+    <string name="need_overlay_permission">请允许“直播同传”显示在其他应用上层，然后返回再点一次开始</string>
+    <string name="need_record_permission">没有录音权限，无法听到声音。请在系统设置中允许</string>
+    <string name="capture_denied">未允许录制，无法内录手机声音</string>
+    <string name="start_failed">启动失败，请重试或改用麦克风</string>
+    <string name="translate_model_missing">该语言的翻译模型还没下载，请回到应用下载</string>
+    <string name="speak_unavailable">手机没有可用的中文语音，无法朗读</string>
+    <string name="speak_needs_internal">使用麦克风时不会朗读，以免重复收音</string>
+
+    <string name="history_empty">还没有翻译记录</string>
+    <string name="caption_count">%1$d 句</string>
+    <string name="export_file">直播翻译-%1$d.txt</string>
+    <string name="export_done">已导出</string>
+    <string name="export_failed">导出失败</string>
+    <string name="delete_question">删除这次直播的全部翻译记录？</string>
+
+    <string name="tab_dashboard">仪表盘</string>
+    <string name="tab_history">记录</string>
+    <string name="tab_settings">设置</string>
+    <string name="state_stopped">未启动</string>
+    <string name="state_running">正在翻译</string>
+    <string name="section_engine">翻译方式</string>
+    <string name="engine_offline">离线翻译</string>
+    <string name="engine_large">离线 · 高质量</string>
+    <string name="offline_large">高质量</string>
+    <string name="offline_small">小巧</string>
+    <string name="offline_hint">都在手机上翻译，免费、不限次数、不用联网。\n高质量：腾讯混元翻译模型，约 1.35 GB，建议内存 8 GB 以上，会更耗电。在仪表盘下载。\n小巧：Google 模型，省电、速度快，但译文生硬。</string>
+    <string name="local_drafts">边说边译（关掉更省电、不易发烫）</string>
+    <string name="precise_speech">高精度识别</string>
+    <string name="precise_hint">每句说完后再仔细听一遍，听错的字更少，译文也更准；会多用一些电和空间（韩、日、英共用约 512 MB，泰语约 170 MB），建议内存 8 GB 以上。需要先选定语言，不能用“自动”。中国大陆可能下载不了，不影响正常使用。</string>
+    <string name="precise_crashed">高精度识别上次让应用意外关闭，已自动关掉。可以在设置里重新打开</string>
+    <string name="delete_precise">删除高精度识别模型，释放空间</string>
+    <string name="delete_large">删除高质量模型，释放空间</string>
+    <string name="section_overlay">悬浮窗</string>
+    <string name="section_captions">字幕</string>
+    <string name="overlay_width">宽度</string>
+    <string name="overlay_height">高度</string>
+    <string name="overlay_opacity">背景不透明度</string>
+    <string name="caption_color">字幕颜色</string>
+    <string name="color_white">白</string>
+    <string name="color_black">黑</string>
+    <string name="color_red">红</string>
+    <string name="color_blue">蓝</string>
+    <string name="color_orange">橙</string>
+    <string name="color_hint">背景会自动配合：白字、橙字用深色玻璃，黑字、红字、蓝字用白色玻璃，保证看得清。</string>
+    <string name="overlay_reset">恢复默认</string>
+    <string name="value_dp">%1$d dp</string>
+    <string name="value_sp">%1$d sp</string>
+    <string name="value_percent">%1$d%%</string>
+    <string name="show_original">显示原文（双语）</string>
+    <string name="text_smaller">A−</string>
+    <string name="text_larger">A+</string>
+    <string name="action_text_smaller">缩小字幕</string>
+    <string name="action_text_larger">放大字幕</string>
+    <string name="action_resize">调整悬浮窗大小</string>
+    <string name="stop_to_download">请先停止翻译，再切换到该语言并下载模型</string>
+
+    <string name="section_appearance">外观</string>
+    <string name="theme_white">白色</string>
+    <string name="theme_black">黑色</string>
+
+    <string name="captions">字幕，可上下滑动查看之前的内容，点按显示或隐藏按钮</string>
+    <string name="overlay_hint">窗口越大，能看到的翻译越多；在字幕上滑动可翻看前面的内容。拖右下角可改大小，拖顶部可移动。</string>
+    <string name="action_latest">↓ 回到最新</string>
+    <string name="action_menu">功能菜单</string>
+    <string name="menu_language">语言</string>
+    <string name="menu_source">声音</string>
+    <string name="menu_display">显示</string>
+    <string name="menu_text_size">字号 %1$d</string>
+    <string name="menu_app">打开应用</string>
+    <string name="menu_on">开</string>
+    <string name="menu_off">关</string>
+
+    <string name="status_translate_failed">翻译失败，请下载翻译模型或检查网络</string>
+    <string name="section_online">AI 翻译</string>
+    <string name="cloud">使用 AI 翻译</string>
+    <string name="cloud_hint">联系前文翻译，译文更通顺。装了“高质量”离线模型时，会先显示手机上的译文，AI 的译文到了再换上，所以网络慢也不会空着。识别出的文字会发送给所选服务，费用由服务商向你收取。</string>
+    <string name="ai_custom">自定义 / 中转站</string>
+    <string name="ai_custom_hint">支持 OpenAI、Claude、Gemini 格式的任何服务。只填网址即可，例如 https://api.site，格式和后缀会自动识别。中转站能看到识别出的文字，请选信得过的。</string>
+    <string name="ai_claude">Claude</string>
+    <string name="ai_claude_hint">在 platform.claude.com 注册、充值并创建 API 密钥，与 Claude 会员分开计费。看直播推荐 claude-haiku-5-5，便宜又快。</string>
+    <string name="ai_gemini">Gemini</string>
+    <string name="ai_gemini_hint">在 aistudio.google.com 创建 API 密钥，有免费额度。用免费额度时请关掉“边说边译”，否则容易超限。</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_hint">在 platform.openai.com 创建 API 密钥，与 ChatGPT 会员分开计费。建议选名称带 mini、nano 或 luna 的小模型。</string>
+    <string name="ai_deepseek">DeepSeek</string>
+    <string name="ai_deepseek_hint">在 platform.deepseek.com 创建 API 密钥。</string>
+    <string name="ai_qwen">通义千问</string>
+    <string name="ai_qwen_hint">在阿里云百炼创建 API 密钥（北京地域）。建议选名称带 flash 的模型。如果连不上，请把百炼页面给出的地址填到“自定义”。</string>
+    <string name="ai_zhipu">智谱 GLM</string>
+    <string name="ai_zhipu_hint">在 open.bigmodel.cn 创建 API 密钥。glm-4.7-flash 免费。</string>
+    <string name="ai_doubao">豆包</string>
+    <string name="ai_doubao_hint">在火山方舟开通模型并创建 API 密钥。建议选名称带 lite、mini 或 turbo 的模型。</string>
+    <string name="ai_kimi">Kimi</string>
+    <string name="ai_kimi_hint">在 platform.moonshot.cn 创建 API 密钥。部分模型无法关闭思考，字幕会较慢。</string>
+    <string name="ai_siliconflow">硅基流动</string>
+    <string name="ai_siliconflow_hint">在 siliconflow.cn 创建 API 密钥，可以使用多家开源模型。</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_hint">在 openrouter.ai 创建 API 密钥，一个密钥可以使用几乎所有模型。</string>
+    <string name="ai_grok">Grok</string>
+    <string name="ai_grok_hint">在 console.x.ai 创建 API 密钥。</string>
+    <string name="service">服务：%1$s</string>
+    <string name="service_title">选择 AI 服务</string>
+    <string name="choose_model">从列表选择模型</string>
+    <string name="models_loading">正在获取模型列表…</string>
+    <string name="models_none">获取不到模型列表（%1$s）。可以手动填写模型名称</string>
+    <string name="models_search">搜索，例如 haiku、flash</string>
+    <string name="need_address">请先填写接口地址</string>
+    <string name="online_thinks">这个模型会先思考再翻译，字幕会更慢、也更费钱，建议换一个</string>
+    <string name="online_format">接口格式：%1$s</string>
+    <string name="live_drafts">没装“高质量”离线模型时，用 AI 边说边译（用量约多一倍）</string>
+    <string name="usage">已用 %1$,d 输入 + %2$,d 输出 token</string>
+    <string name="usage_priced">已用 %1$,d 输入 + %2$,d 输出 token，其中 Claude 官方约 $%3$.3f</string>
+    <string name="usage_reset">清零</string>
+    <string name="online_test">测试翻译</string>
+    <string name="online_testing">正在测试…</string>
+    <string name="online_test_result">连接正常，用时 %1$.1f 秒\n%2$s\n→ %3$s</string>
+    <string name="online_incomplete">请先填写完整</string>
+    <string name="online_problem_key">AI 翻译的密钥无效或无权使用，已改用离线翻译</string>
+    <string name="online_problem_credit">AI 翻译账户余额不足，已改用离线翻译</string>
+    <string name="online_problem_busy">AI 翻译繁忙或超出限额，已改用离线翻译</string>
+    <string name="online_problem_model">AI 翻译的模型名称或地址不对，已改用离线翻译</string>
+    <string name="online_problem_refused">AI 拒绝翻译上一句，已改用离线翻译</string>
+    <string name="online_problem_slow">AI 翻译太慢，已改用离线翻译</string>
+    <string name="online_problem_network">连不上 AI 翻译服务，已改用离线翻译</string>
+    <string name="online_problem_service">AI 翻译服务出错，已改用离线翻译</string>
+
+    <string-array name="preview_original">
+        <item>오늘 와 주셔서 감사합니다</item>
+        <item>이 노래는 제가 직접 썼어요</item>
+        <item>조금 긴장되네요</item>
+        <item>끝까지 함께해 주세요</item>
+        <item>그럼 시작할게요</item>
+        <item>잠시 스쳐가는 찰나에</item>
+    </string-array>
+    <string-array name="preview_translation">
+        <item>谢谢大家今天能来。</item>
+        <item>这首歌是我自己写的。</item>
+        <item>有点紧张呢。</item>
+        <item>请陪我到最后哦。</item>
+        <item>那我们开始吧。</item>
+        <item>在短暂擦身而过的那一刻。</item>
+    </string-array>
+</resources>

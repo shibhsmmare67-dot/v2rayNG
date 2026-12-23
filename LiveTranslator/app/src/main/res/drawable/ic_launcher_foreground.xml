@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A slanted capital T. Its stem folds down from the bar and ends like the tail of a speech bubble. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.88"
+        android:scaleY="0.88"
+        android:translateX="-0.5"
+        android:translateY="-1.5">
+        <path android:pathData="M49,46h14.5L56,67.6L37.9,78z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endColor="#D8D8DB"
+                    android:endX="46"
+                    android:endY="74"
+                    android:startColor="#6E6E74"
+                    android:startX="56"
+                    android:startY="46"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M34,33H80L75.5,46H29.5z" />
+    </group>
+</vector>
