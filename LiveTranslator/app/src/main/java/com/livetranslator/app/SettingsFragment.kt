@@ -72,9 +72,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     private fun bindOffline(views: FragmentSettingsBinding, settings: Settings) {
         val store = CaptionService.modelStore(requireContext())
+        val preciseModels = SourceLang.entries.mapNotNull { it.preciseModel }.distinct()
         fun showDelete() {
             views.localDrafts.isVisible = settings.largeModel
-            views.deletePrecise.isVisible = !settings.preciseSpeech && store.takesSpace(AppModel.PRECISE)
+            views.deletePrecise.isVisible = !settings.preciseSpeech && preciseModels.any(store::takesSpace)
             views.deleteLarge.isVisible = !settings.largeModel && store.takesSpace(AppModel.TRANSLATION)
         }
         showDelete()
@@ -90,7 +91,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         views.deletePrecise.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                withContext(Dispatchers.IO) { store.delete(AppModel.PRECISE) }
+                withContext(Dispatchers.IO) { preciseModels.forEach(store::delete) }
                 showDelete()
             }
         }

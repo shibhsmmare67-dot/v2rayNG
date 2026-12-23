@@ -6,12 +6,14 @@
     <string name="lang_ko">韩语</string>
     <string name="lang_ja">日语</string>
     <string name="lang_en">英语</string>
-    <string name="lang_th">泰语</string>
+    <string name="lang_th">泰语 · 直播聊天</string>
+    <string name="lang_th_video">泰语 · 影视节目</string>
     <string name="lang_auto_short">自动→中</string>
     <string name="lang_ko_short">韩→中</string>
     <string name="lang_ja_short">日→中</string>
     <string name="lang_en_short">英→中</string>
     <string name="lang_th_short">泰→中</string>
+    <string name="lang_th_video_short">泰影视→中</string>
 
     <string name="section_language">直播语言</string>
     <string name="section_source">声音来源</string>
@@ -38,6 +40,9 @@
     <string name="models_missing_precise">可以开始使用。再下载高精度识别模型（约 %1$d MB），听错的字会少很多，译文也更准</string>
     <string name="models_downloading_precise">正在下载高精度识别模型 %1$d%%（共 %2$d MB）。现在就可以开始翻译</string>
     <string name="models_failed_precise">高精度识别模型（约 %1$d MB）下载失败，中国大陆可能连不上。不影响使用，可以稍后重试，或在设置中关掉</string>
+    <string name="notice_title">中国大陆使用通告</string>
+    <string name="notice_close">知道了</string>
+    <string name="notice_text"><b>可以直接使用</b>\n• 语音识别：韩语、日语、英语、泰语（直播、影视）、自动\n• 离线翻译“高质量”（混元）\n• AI 翻译：DeepSeek、通义千问、智谱 GLM、豆包、Kimi、硅基流动\n\n<b>不一定能用</b>\n• “高精度识别”模型：国内没有下载点，可能下载不了。没有它也能正常翻译，只是听错的字多一些\n• 中转站：看它的线路，填好后点“测试翻译”就知道\n• OpenRouter\n\n<b>一般不能直接使用</b>\n• 离线翻译“小巧”：由 Google 提供，请改选“高质量”\n• AI 翻译：Claude、OpenAI、Gemini、Grok 的官方接口\n\n以上按下载来源和各服务的开放地区整理，实际以你的网络为准。模型下载完以后，离线识别和翻译不需要联网。</string>
     <string name="action_download">下载模型</string>
 
     <string name="save_history">保存翻译记录</string>
@@ -99,7 +104,7 @@
     <string name="offline_hint">都在手机上翻译，免费、不限次数、不用联网。\n高质量：腾讯混元翻译模型，约 1.35 GB，建议内存 8 GB 以上，会更耗电。在仪表盘下载。\n小巧：Google 模型，省电、速度快，但译文生硬。</string>
     <string name="local_drafts">边说边译（关掉更省电、不易发烫）</string>
     <string name="precise_speech">高精度识别</string>
-    <string name="precise_hint">每句说完后再仔细听一遍，听错的字更少，译文也更准；会多用一些电和约 0.5 GB 空间，建议内存 8 GB 以上。支持韩语、日语、英语，需要先选定语言，不能用“自动”。</string>
+    <string name="precise_hint">每句说完后再仔细听一遍，听错的字更少，译文也更准；会多用一些电和空间（韩、日、英共用约 512 MB，泰语约 170 MB），建议内存 8 GB 以上。需要先选定语言，不能用“自动”。中国大陆可能下载不了，不影响正常使用。</string>
     <string name="delete_precise">删除高精度识别模型，释放空间</string>
     <string name="delete_large">删除高质量模型，释放空间</string>
     <string name="section_overlay">悬浮窗</string>

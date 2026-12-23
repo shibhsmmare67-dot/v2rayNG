@@ -2,6 +2,7 @@ package com.livetranslator.app
 
 import com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
@@ -20,9 +21,11 @@ class SpeechEngine(
     preciseDir: File? = null,
 ) : AutoCloseable {
     private val recognizer = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig(modelDir, threads)))
-    private val precise = preciseDir?.takeIf { lang.canBePrecise }?.let {
+    private val cohere = preciseDir?.takeIf { lang.preciseModel == AppModel.PRECISE }?.let {
         OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = preciseConfig(it, threads)))
     }
+
+    private val visai = preciseDir?.takeIf { lang.preciseModel == AppModel.THAI_PRECISE }?.let { RawSpeechModel(it, threads) }
 
     fun recognize(samples: FloatArray): Recognized {
         val stream = recognizer.createStream()
@@ -43,15 +46,18 @@ class SpeechEngine(
 
     /** Listens again with the more accurate model, if there is one. [first] is what [recognize] understood. */
     fun refine(samples: FloatArray, first: Recognized): Recognized {
-        val recognizer = precise ?: return first
+        val text = visai?.recognize(samples) ?: cohere?.let { listen(it, samples) } ?: return first
+        // Such models can get caught in a loop, which the first one never does.
+        val plausible = text.any(Char::isLetterOrDigit) && text.length <= 2 * first.text.length + MAX_EXTRA
+        return if (plausible) first.copy(text = text) else first
+    }
+
+    private fun listen(recognizer: OfflineRecognizer, samples: FloatArray): String {
         val stream = recognizer.createStream()
         try {
             stream.acceptWaveform(samples, SpeechSegmenter.SAMPLE_RATE)
             recognizer.decode(stream)
-            val text = recognizer.getResult(stream).text.trim()
-            // Such models can get caught in a loop, which the first one never does.
-            val plausible = text.any(Char::isLetterOrDigit) && text.length <= 2 * first.text.length + MAX_EXTRA
-            return if (plausible) first.copy(text = text) else first
+            return recognizer.getResult(stream).text.trim()
         } finally {
             stream.release()
         }
@@ -70,7 +76,8 @@ class SpeechEngine(
 
     override fun close() {
         recognizer.release()
-        precise?.release()
+        cohere?.release()
+        visai?.close()
     }
 
     private fun preciseConfig(dir: File, threads: Int) = OfflineModelConfig(
@@ -88,6 +95,14 @@ class SpeechEngine(
 
     private fun modelConfig(dir: File, threads: Int): OfflineModelConfig {
         fun path(name: String) = File(dir, name).path
+        if (lang.speechModel == AppModel.THAI_VIDEO) {
+            NemoFiles.writeTokens(File(dir, "tokenizer.model"), File(dir, "tokens.txt"))
+            return OfflineModelConfig(
+                nemo = OfflineNemoEncDecCtcModelConfig(model = path("ctc.onnx")),
+                tokens = path("tokens.txt"),
+                numThreads = threads,
+            )
+        }
         return if (lang.senseVoiceCode == null) {
             fun part(name: String) = path(lang.speechModel.files.single { it.name.startsWith(name) }.name)
             OfflineModelConfig(

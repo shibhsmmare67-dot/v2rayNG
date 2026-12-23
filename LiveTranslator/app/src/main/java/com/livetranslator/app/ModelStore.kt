@@ -24,7 +24,7 @@ class ModelStore(
 
     /** Files only get their final name after their hash was checked, so the size is enough here. */
     fun isReady(model: AppModel): Boolean =
-        model.files.all { File(directory(model), it.name).length() == it.bytes }
+        model.files.all { File(directory(model), it.name).length() == it.finalBytes }
 
     /** Also removes a download that was not finished. */
     fun delete(model: AppModel): Boolean = directory(model).deleteRecursively()
@@ -36,7 +36,7 @@ class ModelStore(
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
         var finished = 0L
         for (file in model.files) {
-            if (File(dir, file.name).length() != file.bytes) {
+            if (File(dir, file.name).length() != file.finalBytes) {
                 downloadFromAnySource(model, file, dir) { onProgress(finished + it) }
             }
             finished += file.bytes
@@ -61,6 +61,7 @@ class ModelStore(
                     part.delete()
                     throw IOException("Checksum mismatch for ${file.name} from $source")
                 }
+                part.appendBytes(file.addition)
                 if (!part.renameTo(File(dir, file.name))) throw IOException("Cannot save ${file.name}")
                 return
             } catch (e: IOException) {

@@ -32,6 +32,7 @@ enum class AppModel(
             ModelFile("encoder-epoch-99-avg-1.int8.onnx", 70_784_728, "8b196d723421a0513c98ec25da2c43420c029e817f5e4a90b29ff80291c0af2b"),
         ),
     ),
+    /** Best at everyday conversations, among the models that ModelScope has. */
     THAI(
         "yfyeung/icefall-asr-gigaspeech2-th-zipformer-2024-06-20",
         listOf("manyeyes/k2transducer-zipformer-th-onnx-offline-yfyeung-20240620"),
@@ -41,6 +42,41 @@ enum class AppModel(
             ModelFile("joiner-epoch-12-avg-5.int8.onnx", 1_033_417, "6ee983924b39ed7d5a57a57963daeaaeafcfc2095f0eae5bb0446fbba34842cf", "exp/", "joiner.int8.onnx"),
             ModelFile("encoder-epoch-12-avg-5.int8.onnx", 154_671_320, "9ceb14519103b854bafb41b952ac0aaedc037825c9d5aa991a8849f93d8cfc7d", "exp/", "encoder.int8.onnx"),
         ),
+    ),
+
+    /** OpenThai2.1 ASR Edge by iApp: a quarter fewer mistakes than [THAI] on television and online video. */
+    THAI_VIDEO(
+        "iapp/OpenThai2.1-ASR-Edge-20261205",
+        listOf("iapp/OpenThai2.1-ASR-Edge-20261205"),
+        listOf(
+            ModelFile("tokenizer.model", 41_929, "c822212df292d1f21ed12733a45e5c6dc646e9cb566026f88f47ec7827b6f3a6", "onnx/", "onnx/tokenizer.model"),
+            ModelFile(
+                "ctc.onnx", 117_396_914, "3b61b8990762649bc0a1fe91645f5d28238d7ca7f71d2eb9a823bd02c19b91e3", "onnx/", "onnx/ctc.onnx",
+                metadata = mapOf(
+                    "model_type" to "EncDecHybridRNNTCTCBPEModel",
+                    "vocab_size" to "2048",
+                    "normalize_type" to "per_feature",
+                    "subsampling_factor" to "8",
+                    "version" to "1",
+                    "model_author" to "iApp",
+                ),
+            ),
+        ),
+        "3791e157165e9f72d1c7010858de5228203be860",
+    ),
+
+    /**
+     * VISAI OpenSpeech, made smaller by the community (CC BY-SA 4.0): the most accurate for every kind of Thai, but
+     * slower, so it only hears finished sentences. ModelScope has no copy. See [RawSpeechModel].
+     */
+    THAI_PRECISE(
+        "reclusive908/visai-openspeech-ctc-web",
+        emptyList(),
+        listOf(
+            ModelFile("vocab.json", 283_816, "d1ca39e290165e4bbea55f4b92cb32f2f03bad1f0afac1d04bb1980f5c831185"),
+            ModelFile("encoder_ctc_q4.onnx", 169_484_178, "9d6ac55f43cf517b26128eb7e0ae5d7e8e11c945205cad438ada91e5626ca072", "onnx/"),
+        ),
+        "e6c73b1635c7d7b78671abcd6650e4bbd0606c9c",
     ),
 
     /**
@@ -73,6 +109,7 @@ enum class AppModel(
 /**
  * @param remoteFolder folder inside the Hugging Face repository, ending in "/" when not empty.
  * @param modelScopeName path inside the ModelScope repositories
+ * @param metadata added to an ONNX file after its hash was checked
  */
 data class ModelFile(
     val name: String,
@@ -80,4 +117,10 @@ data class ModelFile(
     val sha256: String,
     val remoteFolder: String = "",
     val modelScopeName: String = name,
-)
+    val metadata: Map<String, String> = emptyMap(),
+) {
+    val addition: ByteArray get() = NemoFiles.metadata(metadata)
+
+    /** Size once it is ready for use. */
+    val finalBytes: Long get() = bytes + addition.size
+}

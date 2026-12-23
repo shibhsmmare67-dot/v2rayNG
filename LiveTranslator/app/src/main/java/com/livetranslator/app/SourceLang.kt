@@ -15,17 +15,24 @@ enum class SourceLang(
     KOREAN(null, "ko", R.string.lang_ko, R.string.lang_ko_short),
     JAPANESE("ja", "ja", R.string.lang_ja, R.string.lang_ja_short),
     ENGLISH("en", "en", R.string.lang_en, R.string.lang_en_short),
-    THAI(null, "th", R.string.lang_th, R.string.lang_th_short);
+    THAI(null, "th", R.string.lang_th, R.string.lang_th_short),
+    THAI_VIDEO(null, "th", R.string.lang_th_video, R.string.lang_th_video_short);
 
     val speechModel: AppModel
         get() = when (this) {
             KOREAN -> AppModel.KOREAN
             THAI -> AppModel.THAI
+            THAI_VIDEO -> AppModel.THAI_VIDEO
             else -> AppModel.SENSE_VOICE
         }
 
-    /** Whether [AppModel.PRECISE] knows this language; it has to be told which one it hears. */
-    val canBePrecise: Boolean get() = this == KOREAN || this == JAPANESE || this == ENGLISH
+    /** Slower but more accurate, for finished sentences. It has to be told the language, so [AUTO] has none. */
+    val preciseModel: AppModel?
+        get() = when (this) {
+            AUTO -> null
+            KOREAN, JAPANESE, ENGLISH -> AppModel.PRECISE
+            THAI, THAI_VIDEO -> AppModel.THAI_PRECISE
+        }
 
     /** Every language that may need translating while this option is selected. */
     val translateCodes: Set<String>

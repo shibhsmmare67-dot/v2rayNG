@@ -34,11 +34,11 @@ class Settings(context: Context) {
         get() = if (prefs.contains("large_model")) prefs.getBoolean("large_model", false) else plentyOfMemory
         set(value) = prefs.edit { putBoolean("large_model", value) }
 
-    /** Whether finished sentences are heard again by [AppModel.PRECISE]. */
+    /** Whether finished sentences are heard again by a more accurate model. */
     var preciseSpeech: Boolean
         get() = if (prefs.contains("precise_speech")) prefs.getBoolean("precise_speech", false) else plentyOfMemory
         set(value) = prefs.edit { putBoolean("precise_speech", value) }
-    val wantsPrecise: Boolean get() = preciseSpeech && lang.canBePrecise
+    val preciseModel: AppModel? get() = lang.preciseModel.takeIf { preciseSpeech }
 
     /** Whether the large model also translates sentences while they are still being spoken. */
     var localDrafts: Boolean by flag("local_drafts", true)
@@ -69,6 +69,9 @@ class Settings(context: Context) {
 
     /** Caption text size in sp. */
     var textSize: Int by number("text_size", 17)
+
+    /** Version of the notice about mainland China that the user has seen. */
+    var noticeSeen: Int by number("notice_seen", 0)
 
     /** Colour of the captions, which also decides the colour of the glass. */
     var captionColor: CaptionColor

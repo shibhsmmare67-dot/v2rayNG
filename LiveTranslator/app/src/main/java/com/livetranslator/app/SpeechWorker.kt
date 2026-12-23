@@ -20,7 +20,7 @@ class SpeechWorker(
     private val onCaption: (Caption) -> Unit,
 ) : AutoCloseable {
     @Volatile private var running = true
-    /** @property precise whether finished sentences are heard again by [AppModel.PRECISE] */
+    /** @property precise whether finished sentences are heard again by [SourceLang.preciseModel] */
     private data class Choice(val lang: SourceLang, val precise: Boolean)
 
     @Volatile private var wanted = Choice(lang, precise)
@@ -97,7 +97,7 @@ class SpeechWorker(
         report()
         // More threads only compete with the translation model and the livestream.
         val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
-        val preciseDir = if (choice.precise) store.directory(AppModel.PRECISE) else null
+        val preciseDir = lang.preciseModel?.takeIf { choice.precise }?.let(store::directory)
         SpeechEngine(lang, store.directory(lang.speechModel), threads, preciseDir).use { engine ->
             // Sentences heard while loading are old by now.
             utterances.clear()

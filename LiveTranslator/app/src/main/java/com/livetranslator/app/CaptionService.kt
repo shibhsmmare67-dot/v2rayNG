@@ -179,7 +179,7 @@ class CaptionService : Service(), CaptionOverlay.Actions {
         return new
     }
 
-    private fun isPrecise() = settings.wantsPrecise && modelStore(this).isReady(AppModel.PRECISE)
+    private fun isPrecise() = settings.preciseModel?.let { modelStore(this).isReady(it) } == true
 
     private fun updateWorker() = worker?.setLanguage(settings.lang, isPrecise())
 

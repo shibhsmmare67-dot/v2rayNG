@@ -40,12 +40,12 @@ object ModelDownloads {
         val store = CaptionService.modelStore(context.applicationContext)
         val lang = settings.lang
         val large = settings.largeModel
-        val precise = settings.wantsPrecise
+        val precise = settings.preciseModel
         job = scope.launch { mutableState.value = download(store, lang, large, precise) }
     }
 
     /** Returns the state to end in. The most accurate model comes last, because everything works without it. */
-    private suspend fun download(store: ModelStore, lang: SourceLang, large: Boolean, precise: Boolean): DownloadState {
+    private suspend fun download(store: ModelStore, lang: SourceLang, large: Boolean, precise: AppModel?): DownloadState {
         if (!files(store, lang.speechModel, DownloadState::Speech)) return DownloadState.SpeechFailed
         if (large) {
             if (!files(store, AppModel.TRANSLATION, DownloadState::Large)) return DownloadState.LargeFailed
@@ -53,7 +53,7 @@ object ModelDownloads {
             mutableState.value = DownloadState.Translation
             if (!attempt("translation models") { OfflineTranslator.download(lang.translateCodes) }) return DownloadState.TranslationFailed
         }
-        if (precise && !files(store, AppModel.PRECISE, DownloadState::Precise)) return DownloadState.PreciseFailed
+        if (precise != null && !files(store, precise, DownloadState::Precise)) return DownloadState.PreciseFailed
         return DownloadState.Idle
     }
 

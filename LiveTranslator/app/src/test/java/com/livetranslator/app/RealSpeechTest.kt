@@ -11,12 +11,12 @@ import org.junit.Test
 class RealSpeechTest {
     private val root = System.getenv("SPEECH_TEST_DIR")?.let(::File)
 
-    private fun finals(lang: SourceLang, wav: String): String {
+    private fun finals(lang: SourceLang, wav: String, recordings: AppModel = lang.speechModel): String {
         assumeTrue("SPEECH_TEST_DIR is not set", root != null)
         val models = ModelStore(File(root, "models"))
         val dir = models.directory(lang.speechModel)
         assertTrue("models missing in $dir", models.isReady(lang.speechModel))
-        val bytes = File(dir, "test_wavs/$wav").readBytes()
+        val bytes = File(models.directory(recordings), "test_wavs/$wav").readBytes()
         val pcm = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         val speech = FloatArray(pcm.remaining()) { pcm.get(it) / 32768f }
         // Silence on both sides, as between sentences in a stream.
@@ -66,6 +66,29 @@ class RealSpeechTest {
     }
 
     @Test fun thai() = assertTrue(finals(SourceLang.THAI, "1.wav").contains("ผลการแข่งขัน"))
+
+    @Test fun thaiVideo() = assertTrue(finals(SourceLang.THAI_VIDEO, "1.wav", AppModel.THAI).contains("ผลการแข่งขัน"))
+
+    @Test
+    fun preciseThaiModelUnderstandsTheSame() {
+        assumeTrue("SPEECH_TEST_DIR is not set", root != null)
+        val models = ModelStore(File(root, "models"))
+        assumeTrue(models.isReady(AppModel.THAI_PRECISE))
+        val bytes = File(models.directory(AppModel.THAI), "test_wavs/1.wav").readBytes()
+        val pcm = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val speech = FloatArray(pcm.remaining()) { pcm.get(it) / 32768f }
+        for (lang in listOf(SourceLang.THAI, SourceLang.THAI_VIDEO)) {
+            SpeechEngine(lang, models.directory(lang.speechModel), 2, models.directory(AppModel.THAI_PRECISE)).use { engine ->
+                val first = engine.recognize(speech)
+                repeat(3) {
+                    val started = System.nanoTime()
+                    val refined = engine.refine(speech, first)
+                    println("PRECISE $lang ${first.text} → ${refined.text} in ${(System.nanoTime() - started) / 1_000_000} ms")
+                    assertTrue(refined.text, "ผลการแข่งขัน" in refined.text)
+                }
+            }
+        }
+    }
 
     /** Plays a recording at real speed through both worker threads, as on a phone. */
     @Test

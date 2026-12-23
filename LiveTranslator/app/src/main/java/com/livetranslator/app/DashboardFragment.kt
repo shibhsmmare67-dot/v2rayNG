@@ -53,6 +53,12 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         views.download.setOnClickListener { ModelDownloads.start(requireContext(), settings) }
         views.start.setOnClickListener { onStartClick(settings) }
 
+        views.notice.setOnClickListener { showNotice() }
+        if (settings.noticeSeen < NOTICE) {
+            settings.noticeSeen = NOTICE
+            showNotice()
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val observer = settings.observe { settingsVersion.value++ }
@@ -77,6 +83,15 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
                 }
             }
         }
+    }
+
+    /** Which parts work in mainland China. */
+    private fun showNotice() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.notice_title)
+            .setMessage(getText(R.string.notice_text))
+            .setPositiveButton(R.string.notice_close, null)
+            .show()
     }
 
     private fun TileBinding.set(icon: Int, title: Int, onClick: () -> Unit) {
@@ -128,8 +143,8 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         modelsReady = speechReady && (translationReady || smallReady || settings.cloudConfigured)
         val busy = download is DownloadState.Speech || download is DownloadState.Large ||
             download is DownloadState.Translation || download is DownloadState.Precise
-        val preciseReady = !settings.wantsPrecise || store.isReady(AppModel.PRECISE)
-        val preciseMegabytes = AppModel.PRECISE.totalBytes / 1_000_000
+        val preciseReady = settings.preciseModel?.let(store::isReady) ?: true
+        val preciseMegabytes = (lang.preciseModel?.totalBytes ?: 0) / 1_000_000
         val megabytes = lang.speechModel.totalBytes / 1_000_000
         val largeMegabytes = AppModel.TRANSLATION.totalBytes / 1_000_000
         views.modelStatus.text = when {
@@ -226,4 +241,9 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
     ) == PackageManager.PERMISSION_GRANTED
 
     private fun toast(text: Int) = Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        /** Raise this when the notice changes, to show it once more. */
+        const val NOTICE = 1
+    }
 }

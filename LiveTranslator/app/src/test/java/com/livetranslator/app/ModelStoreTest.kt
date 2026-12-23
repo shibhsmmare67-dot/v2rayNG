@@ -112,8 +112,11 @@ class ModelStoreTest {
     fun everyModelCanBeDownloaded() {
         assumeTrue(System.getenv("DOWNLOAD_TEST") != null)
         val store = ModelStore(folder.root) { model, file -> ModelStore.publicSources(model, file).filter { "modelscope" in it } }
-        runBlocking { store.download(AppModel.KOREAN) {} }
-        assertTrue(store.isReady(AppModel.KOREAN))
+        // The Thai one also gets its metadata here.
+        for (model in listOf(AppModel.KOREAN, AppModel.THAI_VIDEO)) {
+            runBlocking { store.download(model) {} }
+            assertTrue("$model", store.isReady(model))
+        }
         for (model in AppModel.entries) for (file in model.files) {
             // Where ModelScope has a copy, that is the one that must work in mainland China.
             val sources = ModelStore.publicSources(model, file)
